@@ -52,15 +52,13 @@ test('detail columns handle no mileage and an empty budget without invalid numbe
   assert.equal(values.percentage, '—');
 });
 
-test('owner breakdown includes contributions and subtracts released escrow', () => {
-  const changed = { ...inputs, owner_draw: 100, escrow: 150, escrow_released: 40 };
+test('owner breakdown includes the owner draw and escrow contributions', () => {
+  const changed = { ...inputs, owner_draw: 100, escrow: 150 };
   const result = context.calculate(changed);
   const primary = context.primaryBreakdown(changed, result);
-  assert.equal(primary.amount, 210);
+  assert.equal(primary.amount, 250);
   assert.deepEqual(Array.from(primary.details, (item) => [item.label, item.amount]), [
-    ['Owner-draw target', 100], ['Escrow contributions', 150], ['Escrow released or used', -40]
+    ['Owner-draw target', 100], ['Escrow contributions', 150]
   ]);
-  assert.equal(context.breakdownValues(210, result).percentage, (210 / (result.total + 210) * 100).toFixed(1) + '%');
-  const released = { ...changed, escrow_released: 1000 };
-  assert.equal(context.primaryBreakdown(released, context.calculate(released)).amount, -750);
+  assert.equal(context.breakdownValues(250, result).percentage, (250 / (result.total + 250) * 100).toFixed(1) + '%');
 });

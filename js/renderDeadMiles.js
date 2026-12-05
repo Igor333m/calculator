@@ -9,8 +9,11 @@ function renderDeadMiles(result) {
   deadCost.textContent = formatCurrency(result?.deadMileCost);
   weeklyCost.textContent = result ? formatCurrency(result.deadMileCost / MONTHLY_TO_WEEKLY) + '/week' : '—';
   callout.classList.toggle('visible', Boolean(result && result.deadMiles > 0));
+  const costDetails = result?.deadheadDriverPay > 0
+    ? `fuel, DEF, maintenance reserves, and ${formatCurrency(result.deadheadDriverPay)} in hired-driver wages`
+    : 'fuel, DEF, and maintenance reserves';
   callout.textContent = result
-    ? 'The ' + formatCurrency(result.deadMileCost) + ' monthly deadhead running cost is already included in your business budget. It covers the empty-mile share of fuel, DEF, and your maintenance reserves.'
+    ? `Your business budget includes ${formatCurrency(result.deadMileCost)} per month in deadhead running costs. This covers ${costDetails} for empty miles.`
     : '';
   if (!result || result.deadPct === null) {
     dot.className = 'target-dot';

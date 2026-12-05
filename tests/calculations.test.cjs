@@ -66,11 +66,12 @@ function renderOwnerResults(inputs) {
       }
     }
   });
-  for (const file of ['constants.js', 'calculations.js', 'utils.js', 'renderResults.js']) {
+  for (const file of ['constants.js', 'calculations.js', 'utils.js', 'renderResults.js', 'renderDeadMiles.js']) {
     vm.runInContext(readFileSync(path.join(root, 'js', file), 'utf8'), displayContext);
   }
   const result = displayContext.calculate(inputs);
   displayContext.renderResults(result.valid ? result : null);
+  displayContext.renderDeadMiles(result.valid ? result : null);
   return { result, elements };
 }
 
@@ -98,10 +99,9 @@ test('the monthly gross target funds the draw including periods with zero loaded
   for (const inputs of [
     scenario,
     { ...scenario, dead_miles: 50 },
-    { ...scenario, carrier_pct: 25, escrow: 125, escrow_released: 20 },
+    { ...scenario, carrier_pct: 25, escrow: 125 },
     { ...scenario, miles: 0, dead_miles: 0 },
     { ...scenario, miles: 0 },
-    { ...scenario, escrow_released: 10000 },
     { ...base, miles: 100, mpg: 10, other_fixed: 0.1, owner_draw: 0.2, escrow: 1 }
   ]) {
     const result = context.calculate(inputs);
@@ -169,24 +169,23 @@ test('extra empty miles increase running costs and reserves without adding reven
 
 test('owner draw and refundable escrow stay outside business costs and freight revenue', () => {
   const before = context.calculate(scenario);
-  const after = context.calculate({ ...scenario, owner_draw: 500, escrow: 100, escrow_released: 150 });
+  const after = context.calculate({ ...scenario, owner_draw: 350, escrow: 100 });
   assert.equal(after.total, before.total);
   assert.equal(after.grossRevenue, before.grossRevenue);
   assert.equal(after.breakEvenRate, before.breakEvenRate);
-  close(after.netEscrow, -50);
-  close(after.cashBeforeDraw, 500);
+  assert.equal(after.escrowContribution, 100);
+  close(after.cashBeforeDraw, 350);
   close(after.cashAfterDraw, 0);
-  const released = context.calculate({ ...scenario, escrow_released: 10000 });
-  assert.equal(released.ownerTargetRate, 0);
 });
 
-test('escrow changes the target and available cash without changing per-mile revenue or costs', () => {
-  const noEscrow = context.calculate({ ...scenario, escrow: 0, escrow_released: 0 });
-  const escrow = context.calculate({ ...scenario, escrow: 150, escrow_released: 40 });
-  close(escrow.ownerTargetRevenue - noEscrow.ownerTargetRevenue, 110 / 0.9);
-  close(escrow.ownerTargetRate - noEscrow.ownerTargetRate, 110 / 0.9 / scenario.miles);
-  close(noEscrow.cashBeforeDraw - escrow.cashBeforeDraw, 110);
-  close(noEscrow.cashPerMile - escrow.cashPerMile, 110 / 300);
+test('escrow contributions change the target and available cash without changing per-mile revenue or costs', () => {
+  const noEscrow = context.calculate({ ...scenario, escrow: 0 });
+  const escrow = context.calculate({ ...scenario, escrow: 150 });
+  close(escrow.ownerTargetRevenue - noEscrow.ownerTargetRevenue, 150 / 0.9);
+  close(escrow.ownerTargetRate - noEscrow.ownerTargetRate, 150 / 0.9 / scenario.miles);
+  close(noEscrow.cashBeforeDraw - escrow.cashBeforeDraw, 150);
+  close(noEscrow.cashAfterDraw - escrow.cashAfterDraw, 150);
+  close(noEscrow.cashPerMile - escrow.cashPerMile, 150 / 300);
   assert.equal(escrow.costPerMile, noEscrow.costPerMile);
   assert.equal(escrow.revenuePerMile, noEscrow.revenuePerMile);
 });
@@ -204,6 +203,7 @@ test('a hired-driver rate pays for loaded and deadhead miles and enters monthly 
   assert.equal(wages.valid, true);
   assert.equal(wages.driverPay, 180);
   close(wages.total - baseline.total, 180);
+  close(wages.deadMileCost - baseline.deadMileCost, 60);
   close(wages.costPerMile - baseline.costPerMile, 0.60);
   close(baseline.cashBeforeDraw - wages.cashBeforeDraw, 180);
   assert.ok(wages.breakEvenRate > baseline.breakEvenRate);
@@ -211,6 +211,20 @@ test('a hired-driver rate pays for loaded and deadhead miles and enters monthly 
   close(moreDeadhead.driverPay - wages.driverPay, 60);
   const noMiles = context.calculate({ ...scenario, miles: 0, dead_miles: 0, driver_rate: 0.60, owner_draw: 0 });
   assert.equal(noMiles.driverPay, 0);
+  assert.equal(noMiles.deadMileCost, 0);
+});
+
+test('deadhead cost and callout include the hired-driver wages for empty miles', () => {
+  const inputs = { ...base, miles: 1000, dead_miles: 1000, mpg: 10 };
+  const owner = renderOwnerResults(inputs);
+  const hired = renderOwnerResults({ ...inputs, driver_rate: 0.60 });
+
+  assert.equal(hired.result.total - owner.result.total, 1200);
+  assert.equal(hired.result.deadMileCost - owner.result.deadMileCost, 600);
+  assert.equal(hired.elements.get('ds-dead-cost').textContent, '$600.00');
+  assert.equal(hired.elements.get('ds-dead-cost-weekly').textContent, '$138.46/week');
+  assert.match(hired.elements.get('dead-callout').textContent, /\$600\.00 in hired-driver wages/);
+  assert.doesNotMatch(owner.elements.get('dead-callout').textContent, /hired-driver wages/);
 });
 
 test('owner draw alone is valid and remains outside business costs', () => {
@@ -267,7 +281,7 @@ test('invalid owner inputs are rejected rather than silently replaced', () => {
     ['miles', -1], ['dead_miles', -1], ['mpg', 0], ['mpg', -2],
     ['carrier_pct', 100], ['carrier_pct', 101], ['carrier_pct', -1],
     ['dead_target_pct', 101], ['revenue', NaN], ['fuel_price', Infinity],
-    ['repairs_rate', -0.01], ['escrow_released', -1], ['owner_draw', -1]
+    ['repairs_rate', -0.01], ['escrow', -1], ['owner_draw', -1]
   ]) {
     const result = context.calculate({ ...scenario, [field]: value });
     assert.equal(result.valid, false, `${field}=${value}`);

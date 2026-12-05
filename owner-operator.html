@@ -69,7 +69,7 @@
       <div class="result-card">
         <div class="r-label">Monthly cash before owner draw</div>
         <div class="r-value" id="r-cash-before-draw">—</div>
-        <div class="r-sub">After costs, reserves, and net escrow; before income taxes</div>
+        <div class="r-sub">After costs, reserves, and escrow contributions. Before income taxes.</div>
         <div class="result-divider">
           <div class="r-sub">Weekly estimate</div>
           <div class="r-value r-value-sm" id="r-weekly-cash-before">—</div>
@@ -160,13 +160,13 @@
           <div class="dead-stat">
             <div class="ds-label">Monthly deadhead running cost</div>
             <div class="ds-value ds-value-danger" id="ds-dead-cost">—</div>
-            <div class="ds-sub">Fuel + DEF + your maintenance reserves, already in the budget</div>
+            <div class="ds-sub">Fuel, DEF, maintenance reserves, and any hired-driver wages</div>
             <div class="dead-cost-monthly" id="ds-dead-cost-weekly">—</div>
           </div>
         </div>
 
         <div class="dead-callout" id="dead-callout"></div>
-        <p class="input-help dead-target-note">The loaded-mile target includes fuel and reserves for deadhead miles. With loaded miles unchanged, extra deadhead costs raise the target.</p>
+        <p class="input-help dead-target-note">The loaded-mile target covers deadhead running costs. With loaded miles unchanged, extra deadhead costs raise the target.</p>
 
       </div>
 
@@ -359,23 +359,18 @@
 
       <div class="section full-width">
         <div class="section-head"><span class="ico">💵</span> Owner Draw & Refundable Escrow</div>
-        <div class="field-list col3 field-list-grid-3">
+        <div class="field-list field-list-grid-2">
           <div id="driver-draw-warning" class="field-full input-conflict-warning" role="alert" hidden></div>
           <div class="field">
-            <label>Owner-draw target ($/month)</label>
+            <label for="owner_draw">Owner-draw target ($/month)</label>
             <div class="input-wrap"><span class="prefix">$</span><input type="number" id="owner_draw" value="0" step="100"></div>
             <p class="input-help">Your planned personal withdrawal, separate from business costs.</p>
           </div>
           <div class="field">
-            <label>Refundable escrow contributions ($/month)</label>
+            <label for="escrow">Refundable escrow ($/month)</label>
             <div class="input-wrap"><span class="prefix">$</span><input type="number" id="escrow" value="150" step="10"></div>
+            <p class="input-help">Contributions reduce available cash. The calculator restores your entry when hired-driver pay is set to zero.</p>
           </div>
-          <div class="field">
-            <label>Escrow released or used ($/month)</label>
-            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="escrow_released" value="0" step="10"></div>
-            <p class="input-help">Money returned from escrow, or applied directly to an expense already included above. Enter 0 if none was released or used this month; do not count the same release twice.</p>
-          </div>
-          <p class="input-help field-full">Net escrow contribution: <strong id="r-net-escrow">—</strong>. Contributions reduce available cash; releases increase it. Escrow is separate from revenue and operating costs. Previous escrow entries return when hired-driver pay is switched off.</p>
         </div>
       </div>
 
@@ -385,11 +380,11 @@
     <div class="breakdown">
       <div class="breakdown-head">Monthly Business Cost Breakdown</div>
       <div class="breakdown-hint">Click or tap a row to see itemized costs. Use Enter or Space with a keyboard.</div>
-      <div id="breakdown-share-label" class="breakdown-column-label">Share of costs + draw (%)</div>
+      <div id="breakdown-share-label" class="breakdown-column-label">Share of costs + draw + escrow (%)</div>
       <div id="breakdown-rows"></div>
     </div>
 
-    <p class="footer-note">Monthly business costs include maintenance reserves and carrier fees. Owner draw and net escrow appear in the breakdown and target rate, but remain outside business costs, CPM, revenue, and business break-even calculations. Income taxes are separate. Annual fees are included once.</p>
+    <p class="footer-note">Monthly business costs include maintenance reserves and carrier fees. The breakdown and target rate also include owner draw and refundable escrow contributions. Income taxes are separate. Annual fees are included once.</p>
     </section>
 
 
