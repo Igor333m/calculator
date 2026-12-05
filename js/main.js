@@ -75,17 +75,15 @@ function syncCompensationMode() {
   if (calculatorType !== 'owner') return;
   const driverMode = getNumericInputValue('driver_rate') > 0;
   const escrow = document.getElementById('escrow');
-  const released = document.getElementById('escrow_released');
   const carrier = document.getElementById('carrier_pct');
   if (driverMode && !driverModeActive) {
-    ownerEscrow = { contribution: escrow.value, released: released.value };
-    escrow.value = released.value = carrier.value = '0';
+    ownerEscrow = escrow.value;
+    escrow.value = carrier.value = '0';
   } else if (!driverMode && driverModeActive) {
-    escrow.value = ownerEscrow.contribution;
-    released.value = ownerEscrow.released;
+    escrow.value = ownerEscrow;
     carrier.value = '12';
   }
-  escrow.disabled = released.disabled = carrier.disabled = driverMode;
+  escrow.disabled = carrier.disabled = driverMode;
   driverModeActive = driverMode;
 }
 

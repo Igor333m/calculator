@@ -20,7 +20,7 @@ const OWNER_FIELDS = {
   phys_damage: 'Truck physical damage insurance', cargo_ins: 'Cargo insurance',
   primary_liability: 'Primary liability insurance', trailer_phys: 'Trailer physical damage insurance',
   truck_pay: 'Truck payment', trailer_pay: 'Trailer payment',
-  escrow: 'Escrow contributions', escrow_released: 'Escrow releases', owner_draw: 'Owner-draw target',
+  escrow: 'Escrow contributions', owner_draw: 'Owner-draw target',
   ifta_fee: 'IFTA filing service', parking: 'Parking', other_fixed: 'Other fixed costs',
   truck_reg: 'Truck registration', ucr: 'UCR registration', ifta_sticker: 'IFTA sticker',
   dot_physical: 'DOT physical', hvut: 'HVUT', other_annual: 'Other annual fees',

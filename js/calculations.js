@@ -57,28 +57,29 @@ function calculate(inputs) {
   const carrierRate = inputs.carrier_pct / 100;
   const carrierTotal = grossRevenue * carrierRate;
   const total = baseCost + carrierTotal;
-  const netEscrow = inputs.escrow - inputs.escrow_released;
-  const cashBeforeDraw = grossRevenue - total - netEscrow;
+  const escrowContribution = inputs.escrow;
+  const cashBeforeDraw = grossRevenue - total - escrowContribution;
   const cashAfterDraw = cashBeforeDraw - inputs.owner_draw;
   const breakEvenRevenue = baseCost / (1 - carrierRate);
-  const ownerTargetRevenue = Math.max(0, baseCost + netEscrow + inputs.owner_draw) / (1 - carrierRate);
+  const ownerTargetRevenue = (baseCost + escrowContribution + inputs.owner_draw) / (1 - carrierRate);
   const perMile = (amount) => totalMiles > 0 ? amount / totalMiles : null;
   const fuelCostPerMile = perMile(fuel);
-  // Attribution only: fuel/DEF and reserves already belong to the full budget.
+  const deadheadDriverPay = inputs.driver_rate * deadMiles;
+  // Attribute the deadhead share of costs already in the business budget.
   const deadMileCost = totalMiles > 0
-    ? deadMiles * (fuelCostPerMile + maintenanceRate)
+    ? deadMiles * (fuelCostPerMile + maintenanceRate) + deadheadDriverPay
     : 0;
   return finishCalculation({
     miles, deadMiles, totalMiles, targetPct: inputs.dead_target_pct,
     grossRevenue, fuel, monthlyInsurance, equipmentFixed, annualMonthly,
     oilReserve, tiresReserve, repairsReserve, maintenance, maintenanceRate,
-    driverPay, otherOps, ownerDraw: inputs.owner_draw, baseCost, carrierTotal, total, netEscrow,
+    driverPay, otherOps, ownerDraw: inputs.owner_draw, baseCost, carrierTotal, total, escrowContribution,
     cashBeforeDraw, cashAfterDraw, breakEvenRevenue, ownerTargetRevenue,
     revenuePerMile: perMile(grossRevenue), costPerMile: perMile(total),
     cashPerMile: perMile(cashBeforeDraw), breakEvenRate: perMile(breakEvenRevenue),
     // Loaded-mile revenue must fund the full budget, including deadhead costs.
     ownerTargetRate: miles > 0 ? ownerTargetRevenue / miles : null, fuelCostPerMile,
-    deadMileCost, deadPct: totalMiles > 0 ? deadMiles / totalMiles * 100 : null,
+    deadMileCost, deadheadDriverPay, deadPct: totalMiles > 0 ? deadMiles / totalMiles * 100 : null,
     weeklyRevenue: grossRevenue / MONTHLY_TO_WEEKLY,
     weeklyCost: total / MONTHLY_TO_WEEKLY,
     weeklyFuel: fuel / MONTHLY_TO_WEEKLY,

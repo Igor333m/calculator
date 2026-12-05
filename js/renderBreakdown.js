@@ -37,7 +37,7 @@ function breakdownDetails(inputs, result) {
 }
 
 function breakdownValues(amount, result) {
-  const shareBase = result.total + (result.ownerDraw || 0) + (result.netEscrow || 0);
+  const shareBase = result.total + (result.ownerDraw || 0) + (result.escrowContribution || 0);
   return {
     perMile: formatPerMile(result.totalMiles > 0 ? amount / result.totalMiles : null),
     weekly: formatCurrency(amount / MONTHLY_TO_WEEKLY),
@@ -53,11 +53,10 @@ function primaryBreakdown(inputs, result) {
     return { label: 'Hired-driver wages', amount: result.driverPay,
       details: [{ label: 'Hired-driver wages', amount: result.driverPay, note: `${rate}/business mile × ${miles} business miles` }] };
   }
-  return { label: 'Owner draw & net escrow', amount: result.ownerDraw + result.netEscrow,
+  return { label: 'Owner draw & refundable escrow', amount: result.ownerDraw + result.escrowContribution,
     details: [
       { label: 'Owner-draw target', amount: result.ownerDraw },
-      { label: 'Escrow contributions', amount: inputs.escrow },
-      { label: 'Escrow released or used', amount: -inputs.escrow_released, note: 'Reduces the cash needed this month' }
+      { label: 'Escrow contributions', amount: result.escrowContribution }
     ] };
 }
 
@@ -69,7 +68,7 @@ function renderBreakdown(result, inputs) {
   if (shareLabel) {
     shareLabel.textContent = inputs.driver_rate > 0
       ? 'Share of business costs (%)'
-      : 'Share of costs + draw (%)';
+      : 'Share of costs + draw + escrow (%)';
   }
   const openIndex = document.querySelector('.breakdown-popover:popover-open')?.dataset.index;
   breakdownPopoverCleanups.forEach((cleanup) => cleanup());
@@ -127,7 +126,7 @@ function renderBreakdown(result, inputs) {
           <tfoot><tr><th scope="row">Total</th>${cells(amount)}</tr></tfoot>
         </table>
       </div>
-      <p class="breakdown-popover-note">Percentages are shares of ${usesDriverPay ? 'business costs' : 'business costs plus owner draw and net escrow'}. Releases are shown as negative amounts. Shares are unavailable when the combined budget is zero or negative. Weekly estimates use 52 weeks per year. Totals are calculated before rounding.</p>
+      <p class="breakdown-popover-note">Percentages are shares of ${usesDriverPay ? 'business costs' : 'business costs plus owner draw and escrow contributions'}. Shares are unavailable when the combined budget is zero. Weekly estimates use 52 weeks per year. Totals are calculated before rounding.</p>
     `;
 
     function positionPanel() {

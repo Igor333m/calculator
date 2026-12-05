@@ -16,7 +16,7 @@ function renderResults(result) {
     'r-weekly-cash-before': 'weeklyCashBeforeDraw', 'r-weekly-cash-after': 'weeklyCashAfterDraw',
     'r-monthly-fuel': 'fuel', 'r-weekly-fuel': 'weeklyFuel',
     'reserve-oil-monthly': 'oilReserve', 'reserve-tires-monthly': 'tiresReserve',
-    'reserve-repairs-monthly': 'repairsReserve', 'r-net-escrow': 'netEscrow'
+    'reserve-repairs-monthly': 'repairsReserve'
   };
   for (const [id, key] of Object.entries(amounts)) {
     setAmount(id, result?.[key], 2, key.startsWith('cash') || key.startsWith('weeklyCash'));
