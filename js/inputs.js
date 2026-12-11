@@ -6,7 +6,7 @@ function getNumericInputValue(id) {
 }
 
 function readInputs(mode = 'owner') {
-  const fields = mode === 'company' ? COMPANY_FIELDS : OWNER_FIELDS;
+  const fields = CALCULATOR_FIELDS[mode] ?? OWNER_FIELDS;
   return Object.fromEntries(Object.keys(fields).map((id) => [id, getNumericInputValue(id)]));
 }
 

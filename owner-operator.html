@@ -7,7 +7,7 @@
 <link rel="icon" type="image/png" sizes="16x16" href="images/favicon-16x16.png">
 <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
 <link rel="icon" type="image/x-icon" href="images/favicon.ico">
-<title>Owner-Operator Cost Calculator</title>
+<title>Leased-On Owner-Operator Cost Calculator</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body data-calculator="owner">
@@ -17,7 +17,8 @@
       <img class="brand-logo" src="images/northforge-freight-logo.svg" alt="NorthForge Freight logo">
       <div class="calculator-header-copy">
         <h1>Owner-Operator Cost Calculator</h1>
-        <p>Monthly cash planning across every business mile, including deadhead</p>
+        <p>Monthly cash planning for leased-on owner-operators</p>
+        <a class="calculator-nav-link" href="carrier-cost.html">Carrier Cost Calculator</a>
       </div>
     </div>
   </div>
@@ -25,24 +26,33 @@
   <div class="main">
     <div id="validation-errors" class="validation-errors" role="alert" hidden></div>
 
-    <section id="owner-panel" aria-label="Owner-Operator Calculator">
-    <p class="section-note">Enter your monthly budget. Target Rate per Mile is per loaded mile; other per-mile results use loaded + deadhead miles. Example inputs are editable; weekly and annual values project the same monthly budget.</p>
+    <section id="owner-panel" aria-label="Leased-on owner-operator calculator">
+    <p class="section-note">Replace the examples with your monthly budget. Count each cost once, including charges passed through by your carrier. Weekly and annual figures are estimates based on that budget.</p>
     <div class="results-bar owner-results-bar">
       <div class="result-card">
-        <div class="r-label">Revenue per total mile (RPM)</div>
+        <div class="r-label">Revenue per mile driven (RPM)</div>
         <div class="r-value" id="r-revenue-per-mile">—</div>
-        <div class="r-sub">Gross freight revenue ÷ all business miles</div>
+        <div class="r-sub">Gross freight revenue spread over loaded and empty miles</div>
       </div>
       <div class="result-card">
-        <div class="r-label">Business cost per total mile (CPM)</div>
+        <div class="r-label">Business cost per mile driven (CPM)</div>
         <div class="r-value" id="r-cost-per-mile">—</div>
-        <div class="r-sub">Operating costs, reserves, and carrier fee</div>
+        <div class="r-sub">Business costs spread over loaded and empty miles</div>
       </div>
       <div class="result-card main-result">
-        <div class="r-label">Target Rate (Target RPM)</div>
+        <div class="r-label">Minimum rate per loaded mile</div>
         <div class="r-value" id="r-owner-target-rate">—</div>
-        <div class="r-sub">Per loaded mile; covers all expenses</div>
+        <div class="r-sub">Funds business costs for all miles, escrow contributions, and your planned owner draw</div>
       </div>
+    </div>
+    <div class="rate-guide">
+      <p>Compare <strong>RPM with CPM</strong> to see if freight revenue covers business costs. Compare <strong>your broker rate with the minimum rate</strong> to see if it funds your full monthly plan.</p>
+      <details class="rate-details">
+        <summary>How these rates are calculated</summary>
+        <p><strong>Business cost per mile driven.</strong> CPM includes operating costs, maintenance reserves, and any carrier fee. The fee is based on the gross revenue you enter, so a change in revenue can change CPM. Owner draw and escrow are separate cash outflows.</p>
+        <p><strong>Minimum rate per loaded mile.</strong> The calculator works out the gross revenue you need, including the carrier fee on that amount, then divides it by loaded miles. That rate funds empty miles too. At the minimum, cash left after the planned draw is about $0 before income taxes.</p>
+        <p>With $1,000 in costs, 400 loaded miles, 100 empty miles, and zero carrier fee, escrow, and draw, CPM is <strong>$2.00</strong> ($1,000 ÷ 500). The minimum is <strong>$2.50 per loaded mile</strong> ($1,000 ÷ 400).</p>
+      </details>
     </div>
 
     <div class="results-bar-2">
@@ -82,11 +92,17 @@
         <div class="r-value" id="r-cash-after-draw">—</div>
         <div class="r-sub">Before income taxes; negative means a funding shortfall</div>
         <div class="result-divider">
+          <div class="r-sub">% of monthly revenue</div>
+          <div class="r-value r-value-sm" id="r-cash-after-draw-pct">—</div>
+          <div class="r-sub">Cash per business mile</div>
+          <div class="r-value r-value-sm" id="r-cash-after-draw-per-mile">—</div>
           <div class="r-sub">Weekly estimate</div>
           <div class="r-value r-value-sm" id="r-weekly-cash-after">—</div>
         </div>
       </div>
     </div>
+
+    <section class="section load-offer" id="load-offer" aria-labelledby="load-offer-title"></section>
 
     <!-- Inputs -->
     <div class="input-grid">
@@ -107,7 +123,7 @@
               <span class="prefix">$</span>
               <input type="number" id="revenue" value="24500" min="0" step="0.01" required>
             </div>
-            <p class="input-help">Multiply the target rate by loaded miles for your monthly gross revenue target.</p>
+            <p class="input-help">Multiply the minimum rate per loaded mile by your loaded miles to estimate the gross revenue your monthly plan needs.</p>
           </div>
           <div class="field">
             <label>Broker rate ($/loaded mile)</label>
@@ -160,13 +176,13 @@
           <div class="dead-stat">
             <div class="ds-label">Monthly deadhead running cost</div>
             <div class="ds-value ds-value-danger" id="ds-dead-cost">—</div>
-            <div class="ds-sub">Fuel, DEF, maintenance reserves, and any hired-driver wages</div>
+            <div class="ds-sub">Fuel, DEF, and maintenance reserves</div>
             <div class="dead-cost-monthly" id="ds-dead-cost-weekly">—</div>
           </div>
         </div>
 
         <div class="dead-callout" id="dead-callout"></div>
-        <p class="input-help dead-target-note">The loaded-mile target covers deadhead running costs. With loaded miles unchanged, extra deadhead costs raise the target.</p>
+        <p class="input-help dead-target-note">With loaded miles unchanged, extra deadhead costs raise the minimum rate per loaded mile.</p>
 
       </div>
 
@@ -207,13 +223,13 @@
             <label>Physical damage insurance (truck)</label>
             <div class="input-wrap"><span class="prefix">$</span><input type="number" id="phys_damage" value="300" step="10"></div>
           </div>
-          <div class="field" title="Covers damage to your cargo while in transit. Required by lenders.">
-            <label>Cargo insurance</label>
-            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="cargo_ins" value="300" step="10"></div>
+          <div class="field" title="Monthly cargo insurance premium you pay directly or through your lease.">
+            <label>Cargo insurance (if paid)</label>
+            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="cargo_ins" value="0" step="10"></div>
           </div>
-          <div class="field" title="Covers your legal liability for bodily injury and property damage to others. Required by FMCSA.">
-            <label>Primary liability insurance (FMCSA)</label>
-            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="primary_liability" value="1000" step="10"></div>
+          <div class="field" title="Monthly primary liability insurance premium you pay directly or through your lease.">
+            <label>Primary liability insurance (if paid)</label>
+            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="primary_liability" value="0" step="10"></div>
           </div>
           <div class="field" title="Covers damage to your trailer. Required by lenders.">
             <label>Trailer physical damage insurance</label>
@@ -221,9 +237,9 @@
           </div>
 
           <div class="field field-full"><div class="sub-section-label">Regulatory & Filing Fees / Parking / Other</div></div>
-          <div class="field" title="Monthly cost for IFTA quarterly fuel tax filing if you use a service or accountant to file. If you file yourself and have minimal expenses, you can enter $0 here.">
-            <label>IFTA quarterly filing labor/service fees</label>
-            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="ifta_fee" value="20" step="1"></div>
+          <div class="field" title="Monthly share of any IFTA filing service charge you pay directly or through your lease.">
+            <label>IFTA filing service (if paid)</label>
+            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="ifta_fee" value="0" step="1"></div>
           </div>
           <div class="field" title="Monthly cost for parking your truck.">
             <label>Parking ($/month)</label>
@@ -244,13 +260,13 @@
             <label>Truck registration / plates</label>
             <div class="input-wrap"><span class="prefix">$</span><input type="number" id="truck_reg" value="2300" step="50"></div>
           </div>
-          <div class="field" title="Annual Unified Carrier Registration (UCR) fee. Required for interstate carriers.">
-            <label>UCR registration</label>
-            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="ucr" value="69" step="1"></div>
+          <div class="field" title="Annual Unified Carrier Registration (UCR) amount you pay directly or through your lease.">
+            <label>UCR registration (if paid)</label>
+            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="ucr" value="0" step="1"></div>
           </div>
-          <div class="field" title="Annual cost for IFTA sticker and filing.">
-            <label>IFTA sticker / filing (annual)</label>
-            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="ifta_sticker" value="25" step="10"></div>
+          <div class="field" title="Annual IFTA license and decal costs you pay directly or through your lease.">
+            <label>IFTA license &amp; decals (if paid)</label>
+            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="ifta_sticker" value="0" step="10"></div>
           </div>
           <div class="field" title="Annual cost for DOT physical exam.">
             <label>DOT physical exam</label>
@@ -324,7 +340,7 @@
               <input type="number" id="carrier_pct" value="12" min="0" max="99.999" step="0.5" class="no-prefix input-with-suffix">
               <span class="suffix-label">%</span>
             </div>
-            <p class="input-help">This percentage applies to the full revenue entered above, not a different contract revenue base. Hired-driver pay sets it to 0%; switching back restores the 12% base, which you can edit.</p>
+            <p class="input-help">This percentage applies to the full gross freight revenue entered above, before the carrier takes its share.</p>
           </div>
         </div>
       </div>
@@ -336,11 +352,6 @@
           <div class="field" title="Tolls, scales, and other per-mile costs that vary based on your routes.">
             <label>Tolls & scales ($/month)</label>
             <div class="input-wrap"><span class="prefix">$</span><input type="number" id="tolls" value="250" step="10"></div>
-          </div>
-          <div class="field" title="Rate paid to a hired driver for each loaded or deadhead business mile.">
-            <label>Hired-driver rate ($/mile)</label>
-            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="driver_rate" value="0" step="0.01"></div>
-            <p class="input-help">Enter 0.60 for 60¢ per mile. Pay uses loaded + deadhead miles. A positive rate sets owner draw, escrow, and carrier fee to zero.</p>
           </div>
           <div class="field" title="Monthly cost for administrative and bookkeeping services.">
             <label>Admin & bookkeeping ($/month)</label>
@@ -360,7 +371,6 @@
       <div class="section full-width">
         <div class="section-head"><span class="ico">💵</span> Owner Draw & Refundable Escrow</div>
         <div class="field-list field-list-grid-2">
-          <div id="driver-draw-warning" class="field-full input-conflict-warning" role="alert" hidden></div>
           <div class="field">
             <label for="owner_draw">Owner-draw target ($/month)</label>
             <div class="input-wrap"><span class="prefix">$</span><input type="number" id="owner_draw" value="0" step="100"></div>
@@ -369,7 +379,7 @@
           <div class="field">
             <label for="escrow">Refundable escrow ($/month)</label>
             <div class="input-wrap"><span class="prefix">$</span><input type="number" id="escrow" value="150" step="10"></div>
-            <p class="input-help">Contributions reduce available cash. The calculator restores your entry when hired-driver pay is set to zero.</p>
+            <p class="input-help">Contributions reduce available cash for the month.</p>
           </div>
         </div>
       </div>
@@ -384,7 +394,7 @@
       <div id="breakdown-rows"></div>
     </div>
 
-    <p class="footer-note">Monthly business costs include maintenance reserves and carrier fees. The breakdown and target rate also include owner draw and refundable escrow contributions. Income taxes are separate. Annual fees are included once.</p>
+    <p class="footer-note">The breakdown lists owner draw and refundable escrow separately from business costs. Income taxes are separate. Annual fees are counted once.</p>
     </section>
 
 
@@ -405,6 +415,7 @@
 <script defer src="js/renderResults.js"></script>
 <script defer src="js/renderBreakdown.js"></script>
 <script defer src="js/renderDeadMiles.js"></script>
+<script defer src="js/loadOffer.js"></script>
 <script defer src="js/main.js"></script>
 </body>
 </html>

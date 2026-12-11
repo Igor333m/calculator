@@ -10,7 +10,7 @@ for (const file of ['constants.js', 'calculations.js', 'utils.js', 'renderBreakd
 }
 const ids = vm.runInContext('Object.keys(OWNER_FIELDS)', context);
 const inputs = Object.fromEntries(ids.map((id, index) => [id, index + 1]));
-Object.assign(inputs, { miles: 1000, dead_miles: 200, mpg: 7, carrier_pct: 12, driver_rate: 0, owner_draw: 100 });
+Object.assign(inputs, { miles: 1000, dead_miles: 200, mpg: 7, carrier_pct: 12, owner_draw: 100 });
 
 test('itemized monthly amounts reconcile with each calculated breakdown row', () => {
   const result = context.calculate(inputs);
@@ -55,7 +55,7 @@ test('detail columns handle no mileage and an empty budget without invalid numbe
 test('owner breakdown includes the owner draw and escrow contributions', () => {
   const changed = { ...inputs, owner_draw: 100, escrow: 150 };
   const result = context.calculate(changed);
-  const primary = context.primaryBreakdown(changed, result);
+  const primary = context.primaryBreakdown(result);
   assert.equal(primary.amount, 250);
   assert.deepEqual(Array.from(primary.details, (item) => [item.label, item.amount]), [
     ['Owner-draw target', 100], ['Escrow contributions', 150]

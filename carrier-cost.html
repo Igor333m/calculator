@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" sizes="32x32" href="images/favicon-32x32.png">
+<link rel="icon" type="image/png" sizes="16x16" href="images/favicon-16x16.png">
+<link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
+<link rel="icon" type="image/x-icon" href="images/favicon.ico">
+<title>Carrier Cost Calculator</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-calculator="carrier">
+<div class="app">
+  <div class="header calculator-header">
+    <div class="calculator-header-content">
+      <img class="brand-logo" src="images/northforge-freight-logo.svg" alt="NorthForge Freight logo">
+      <div class="calculator-header-copy">
+        <h1>Carrier Cost Calculator</h1>
+        <p>Monthly cash planning for company trucks and drivers</p>
+        <a class="calculator-nav-link" href="owner-operator.html">Owner-Operator Cost Calculator</a>
+      </div>
+    </div>
+  </div>
+
+  <main class="main">
+    <div id="validation-errors" class="validation-errors" role="alert" hidden></div>
+    <section id="carrier-panel" aria-label="Carrier Cost Calculator">
+      <p class="section-note">Replace the examples with the monthly budget for one truck. Enter that truck's share of company-wide expenses.</p>
+      <div class="results-bar-2">
+        <div class="result-card">
+          <div class="r-label">Business cost per mile driven (CPM)</div>
+          <div class="r-value" id="carrier-cost-per-mile">—</div>
+          <div class="r-sub">Truck and driver costs across loaded and deadhead miles</div>
+        </div>
+        <div class="result-card">
+          <div class="r-label">Monthly business budget</div>
+          <div class="r-value" id="carrier-total-cost">—</div>
+          <div class="r-sub">Truck costs, reserves, and total driver cost</div>
+        </div>
+        <div class="result-card">
+          <div class="r-label">Monthly driver cost</div>
+          <div class="r-value" id="carrier-driver-cost">—</div>
+          <div class="result-divider">
+            <div class="r-sub">Gross mileage wages</div>
+            <div class="r-value r-value-sm" id="carrier-gross-wages">—</div>
+            <div class="r-sub">Employer-paid costs</div>
+            <div class="r-value r-value-sm" id="carrier-employer-costs">—</div>
+          </div>
+        </div>
+        <div class="result-card">
+          <div class="r-label">Monthly cash remaining</div>
+          <div class="r-value" id="carrier-cash-remaining">—</div>
+          <div class="r-sub">After business costs, before income taxes</div>
+          <div class="result-divider">
+            <div class="r-sub">% of monthly revenue</div>
+            <div class="r-value r-value-sm" id="carrier-cash-pct">—</div>
+            <div class="r-sub">Cash per business mile</div>
+            <div class="r-value r-value-sm" id="carrier-cash-per-mile">—</div>
+          </div>
+        </div>
+      </div>
+
+      <section class="section load-offer" id="load-offer" aria-labelledby="load-offer-title"></section>
+
+      <div class="input-grid">
+        <div class="section full-width">
+          <div class="section-head"><span class="ico" aria-hidden="true">📍</span> Miles &amp; Revenue</div>
+          <div class="field-list field-list-grid-3 miles-revenue-grid">
+            <div class="field">
+              <label for="miles">Loaded miles per month</label>
+              <div class="input-wrap"><input type="number" id="miles" value="10000" min="0" required class="no-prefix"></div>
+            </div>
+            <div class="field">
+              <label for="dead_miles">Deadhead miles per month</label>
+              <div class="input-wrap"><input type="number" id="dead_miles" value="1000" min="0" class="no-prefix"></div>
+            </div>
+            <div class="field">
+              <label for="revenue">Gross freight revenue ($/month)</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="revenue" value="29000" min="0" step="0.01" required></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section full-width">
+          <div class="section-head"><span class="ico" aria-hidden="true">💵</span> Company Driver Costs</div>
+          <div class="field-list field-list-grid-3 miles-revenue-grid">
+            <div class="field">
+              <label for="paid_miles">Paid driver miles per month</label>
+              <div class="input-wrap"><input type="number" id="paid_miles" value="11000" min="0" required class="no-prefix" aria-describedby="carrier-paid-miles-help"></div>
+              <p class="input-help" id="carrier-paid-miles-help">Use the miles paid under your driver's agreement.</p>
+            </div>
+            <div class="field">
+              <label for="driver_pay_rate">Driver pay ($/paid mile)</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="driver_pay_rate" value="0.60" min="0" step="0.01" required></div>
+            </div>
+            <div class="field">
+              <label for="employer_costs">Employer-paid costs ($/month)</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="employer_costs" value="600" min="0" step="0.01" aria-describedby="carrier-employer-costs-help"></div>
+              <p class="input-help" id="carrier-employer-costs-help">Add employer payroll taxes, workers' compensation, and benefits for this truck.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head"><span class="ico" aria-hidden="true">📋</span> Monthly Fixed Costs</div>
+          <div class="field-list col3 field-list-grid-3">
+            <div class="field field-full"><div class="sub-section-label">Equipment</div></div>
+            <div class="field">
+              <label for="truck_pay">Truck payment</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="truck_pay" value="3000" step="0.01"></div>
+            </div>
+            <div class="field">
+              <label for="trailer_pay">Trailer payment</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="trailer_pay" value="1000" step="0.01"></div>
+            </div>
+            <div class="field field-full"><div class="sub-section-label">Company Insurance</div></div>
+            <div class="field">
+              <label for="primary_liability">Primary liability insurance</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="primary_liability" value="1100" step="0.01"></div>
+            </div>
+            <div class="field">
+              <label for="cargo_ins">Cargo insurance</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="cargo_ins" value="300" step="0.01"></div>
+            </div>
+            <div class="field">
+              <label for="phys_damage">Truck physical damage insurance</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="phys_damage" value="300" step="0.01"></div>
+            </div>
+            <div class="field">
+              <label for="trailer_phys">Trailer physical damage insurance</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="trailer_phys" value="50" step="0.01"></div>
+            </div>
+            <div class="field">
+              <label for="trailer_interchange">Trailer interchange insurance</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="trailer_interchange" value="0" step="0.01"></div>
+            </div>
+            <div class="field field-full"><div class="sub-section-label">Filing, Parking &amp; Other</div></div>
+            <div class="field">
+              <label for="ifta_fee">IFTA filing service</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="ifta_fee" value="20" step="0.01"></div>
+            </div>
+            <div class="field">
+              <label for="parking">Parking</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="parking" value="100" step="0.01"></div>
+            </div>
+            <div class="field">
+              <label for="other_fixed">Other fixed costs</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="other_fixed" value="100" step="0.01"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head"><span class="ico" aria-hidden="true">📅</span> Annual / Recurring Costs <span class="section-head-note">(divided by 12 for monthly CPM)</span></div>
+          <div class="field-list col3 field-list-grid-3">
+            <div class="field">
+              <label for="truck_reg">Truck registration / plates</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="truck_reg" value="2300" step="0.01"></div>
+            </div>
+            <div class="field">
+              <label for="ucr">UCR registration</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="ucr" value="0" step="0.01"></div>
+            </div>
+            <div class="field">
+              <label for="ifta_sticker">IFTA license &amp; decals</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="ifta_sticker" value="0" step="0.01"></div>
+            </div>
+            <div class="field">
+              <label for="hvut">HVUT 2290</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="hvut" value="550" step="0.01"></div>
+            </div>
+            <div class="field">
+              <label for="other_annual">Other permits and annual fees</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="other_annual" value="150" step="0.01"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head"><span class="ico" aria-hidden="true">⛽</span> Fuel</div>
+          <div class="field-list">
+            <div class="field">
+              <label for="fuel_price">Fuel price ($/gallon)</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="fuel_price" value="5.64" step="0.01" required></div>
+            </div>
+            <div class="field">
+              <label for="mpg">Truck MPG</label>
+              <div class="input-wrap"><input type="number" id="mpg" value="6.5" min="0.1" step="0.1" required class="no-prefix"></div>
+            </div>
+            <div class="field">
+              <label for="def">DEF cost ($/month)</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="def" value="120" step="0.01"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head"><span class="ico" aria-hidden="true">🔧</span> Maintenance &amp; Tire Reserves</div>
+          <div class="field-list">
+            <div class="field">
+              <label for="oil_rate">Oil &amp; service reserve ($/business mile)</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="oil_rate" value="0.023" step="0.001"></div>
+            </div>
+            <div class="field">
+              <label for="tires_rate">Tire reserve ($/business mile)</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="tires_rate" value="0.045" step="0.001"></div>
+            </div>
+            <div class="field">
+              <label for="repairs_rate">Repair reserve ($/business mile)</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="repairs_rate" value="0.140" step="0.001"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section full-width">
+          <div class="section-head"><span class="ico" aria-hidden="true">➕</span> Additional Operating Costs</div>
+          <div class="field-list col3 field-list-grid-3">
+            <div class="field">
+              <label for="tolls">Tolls &amp; scales ($/month)</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="tolls" value="250" step="0.01"></div>
+            </div>
+            <div class="field">
+              <label for="admin">Allocated company overhead ($/month)</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="admin" value="200" step="0.01" aria-describedby="carrier-overhead-help"></div>
+              <p class="input-help" id="carrier-overhead-help">This truck's share of company expenses such as administration and bookkeeping.</p>
+            </div>
+            <div class="field">
+              <label for="eld">ELD / GPS / tech ($/month)</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="eld" value="45" step="0.01"></div>
+            </div>
+            <div class="field">
+              <label for="other_variable">Other variable costs ($/month)</label>
+              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="other_variable" value="100" step="0.01"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer class="site-footer">
+    <p>© 2026 NorthForge Freight. All rights reserved.</p>
+    <p>Calculator results are estimates based on the information entered.</p>
+  </footer>
+</div>
+
+<script defer src="js/constants.js"></script>
+<script defer src="js/utils.js"></script>
+<script defer src="js/inputs.js"></script>
+<script defer src="js/calculations.js"></script>
+<script defer src="js/renderResults.js"></script>
+<script defer src="js/loadOffer.js"></script>
+<script defer src="js/main.js"></script>
+</body>
+</html>

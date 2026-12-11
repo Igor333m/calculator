@@ -4,7 +4,7 @@ function breakdownDetails(inputs, result) {
   const rate = (value) => '$' + value.toLocaleString('en-US', { maximumFractionDigits: 10 });
   const annual = [
     ['Truck registration / plates', 'truck_reg'], ['UCR registration', 'ucr'],
-    ['IFTA sticker / filing', 'ifta_sticker'], ['DOT physical exam', 'dot_physical'],
+    ['IFTA license & decals', 'ifta_sticker'], ['DOT physical exam', 'dot_physical'],
     ['HVUT 2290', 'hvut'], ['Other annual fees', 'other_annual']
   ];
   const reserves = [
@@ -46,13 +46,7 @@ function breakdownValues(amount, result) {
   };
 }
 
-function primaryBreakdown(inputs, result) {
-  if (inputs.driver_rate > 0) {
-    const miles = result.totalMiles.toLocaleString('en-US', { maximumFractionDigits: 10 });
-    const rate = '$' + inputs.driver_rate.toLocaleString('en-US', { maximumFractionDigits: 10 });
-    return { label: 'Hired-driver wages', amount: result.driverPay,
-      details: [{ label: 'Hired-driver wages', amount: result.driverPay, note: `${rate}/business mile × ${miles} business miles` }] };
-  }
+function primaryBreakdown(result) {
   return { label: 'Owner draw & refundable escrow', amount: result.ownerDraw + result.escrowContribution,
     details: [
       { label: 'Owner-draw target', amount: result.ownerDraw },
@@ -64,20 +58,13 @@ let breakdownPopoverCleanups = [];
 
 function renderBreakdown(result, inputs) {
   const rows = document.getElementById('breakdown-rows');
-  const shareLabel = document.getElementById('breakdown-share-label');
-  if (shareLabel) {
-    shareLabel.textContent = inputs.driver_rate > 0
-      ? 'Share of business costs (%)'
-      : 'Share of costs + draw + escrow (%)';
-  }
   const openIndex = document.querySelector('.breakdown-popover:popover-open')?.dataset.index;
   breakdownPopoverCleanups.forEach((cleanup) => cleanup());
   breakdownPopoverCleanups = [];
   rows.innerHTML = '';
   if (!result) return;
 
-  const usesDriverPay = inputs.driver_rate > 0;
-  const primary = primaryBreakdown(inputs, result);
+  const primary = primaryBreakdown(result);
 
   function addRow(label, amount, color, details, index, primary = false) {
     const values = breakdownValues(amount, result);
@@ -126,7 +113,7 @@ function renderBreakdown(result, inputs) {
           <tfoot><tr><th scope="row">Total</th>${cells(amount)}</tr></tfoot>
         </table>
       </div>
-      <p class="breakdown-popover-note">Percentages are shares of ${usesDriverPay ? 'business costs' : 'business costs plus owner draw and escrow contributions'}. Shares are unavailable when the combined budget is zero. Weekly estimates use 52 weeks per year. Totals are calculated before rounding.</p>
+      <p class="breakdown-popover-note">Percentages are shares of business costs plus owner draw and escrow contributions. Shares are unavailable when the combined budget is zero. Weekly estimates use 52 weeks per year. Totals are calculated before rounding.</p>
     `;
 
     function positionPanel() {
