@@ -3,6 +3,7 @@ const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
+const { readCalculatorPage } = require('./calculator-page-fixture.cjs');
 
 const root = path.join(__dirname, '..');
 const context = vm.createContext({});
@@ -10,7 +11,9 @@ for (const file of ['constants.js', 'calculations.js', 'utils.js']) {
   vm.runInContext(readFileSync(path.join(root, 'js', file), 'utf8'), context);
 }
 const ownerIds = vm.runInContext('Object.keys(OWNER_FIELDS)', context);
+const carrierIds = vm.runInContext('Object.keys(CARRIER_FIELDS)', context);
 const base = Object.fromEntries(ownerIds.map((id) => [id, 0]));
+const carrierBase = Object.fromEntries(carrierIds.map((id) => [id, 0]));
 const scenario = {
   ...base, miles: 200, dead_miles: 100, revenue: 1000, mpg: 10, fuel_price: 4,
   def: 30, oil_rate: 0.02, tires_rate: 0.03, repairs_rate: 0.15,
@@ -75,6 +78,33 @@ function renderOwnerResults(inputs) {
   return { result, elements };
 }
 
+test('after-draw cash metrics use gross revenue and all business miles', () => {
+  const inputs = {
+    ...base, miles: 9000, dead_miles: 1000, revenue: 25000, mpg: 10, fuel_price: 4,
+    repairs_rate: 0.05, other_fixed: 10000, carrier_pct: 10, escrow: 500, owner_draw: 5000
+  };
+  for (const [changes, expectedPercent, expectedPerMile] of [
+    [{}, '10.0%', '$0.25'],
+    [{ owner_draw: 10000 }, '-10.0%', '-$0.25'],
+    [{ owner_draw: 7508 }, '-0.0%', '-$0.00'],
+    [{ owner_draw: 7500 }, '0.0%', '$0.00'],
+    [{ revenue: 0 }, '—', '-$2.00'],
+    [{ miles: 0, dead_miles: 0 }, '28.0%', '—']
+  ]) {
+    const { result, elements } = renderOwnerResults({ ...inputs, ...changes });
+    assert.equal(result.valid, true);
+    for (const [id, expected] of [
+      ['r-cash-after-draw-pct', expectedPercent],
+      ['r-cash-after-draw-per-mile', expectedPerMile]
+    ]) {
+      const element = elements.get(id);
+      assert.equal(element.textContent, expected);
+      assert.equal(element.classList.contains('profit-negative'), expected.startsWith('-'));
+      assert.equal(element.classList.contains('profit-positive'), expected !== '—' && !expected.startsWith('-'));
+    }
+  }
+});
+
 const displayedAmount = (elements, id) => {
   const text = elements.get(id)?.textContent;
   assert.ok(text && text !== '—', `${id} should show an amount`);
@@ -131,13 +161,13 @@ test('more deadhead raises the loaded-mile target and covers the required monthl
 });
 
 test('a $6,000 owner draw is funded at the displayed loaded-mile target as deadhead grows', () => {
-  const html = readFileSync(path.join(root, 'owner-operator.html'), 'utf8');
+  const html = readCalculatorPage('owner-operator.html');
   const defaults = Object.fromEntries([...html.matchAll(/<input\b[^>]*>/g)].map(([tag]) => [
     tag.match(/\bid="([^"]+)"/)[1], Number(tag.match(/\bvalue="([^"]+)"/)[1])
   ]));
   let previousTarget = 0;
   for (const dead_miles of [0, 100, 1000, 2000]) {
-    const inputs = { ...defaults, dead_miles, owner_draw: 6000, driver_rate: 0 };
+    const inputs = { ...defaults, dead_miles, owner_draw: 6000 };
     const { result, elements } = renderOwnerResults(inputs);
     assert.equal(result.valid, true);
     const rate = displayedAmount(elements, 'r-owner-target-rate');
@@ -190,46 +220,16 @@ test('escrow contributions change the target and available cash without changing
   assert.equal(escrow.revenuePerMile, noEscrow.revenuePerMile);
 });
 
-test('positive hired-driver rate and owner draw cannot be used together', () => {
-  const result = context.calculate({ ...scenario, driver_rate: 0.60, owner_draw: 300 });
-  assert.equal(result.valid, false);
-  assert.match(result.errors.owner_draw, /either a hired-driver rate or an owner-draw target/i);
-});
-
-test('a hired-driver rate pays for loaded and deadhead miles and enters monthly costs', () => {
-  const baseline = context.calculate({ ...scenario, driver_rate: 0, owner_draw: 0 });
-  const wages = context.calculate({ ...scenario, driver_rate: 0.60, owner_draw: 0 });
-  assert.equal(baseline.valid, true);
-  assert.equal(wages.valid, true);
-  assert.equal(wages.driverPay, 180);
-  close(wages.total - baseline.total, 180);
-  close(wages.deadMileCost - baseline.deadMileCost, 60);
-  close(wages.costPerMile - baseline.costPerMile, 0.60);
-  close(baseline.cashBeforeDraw - wages.cashBeforeDraw, 180);
-  assert.ok(wages.breakEvenRate > baseline.breakEvenRate);
-  const moreDeadhead = context.calculate({ ...scenario, dead_miles: 200, driver_rate: 0.60, owner_draw: 0 });
-  close(moreDeadhead.driverPay - wages.driverPay, 60);
-  const noMiles = context.calculate({ ...scenario, miles: 0, dead_miles: 0, driver_rate: 0.60, owner_draw: 0 });
-  assert.equal(noMiles.driverPay, 0);
-  assert.equal(noMiles.deadMileCost, 0);
-});
-
-test('deadhead cost and callout include the hired-driver wages for empty miles', () => {
-  const inputs = { ...base, miles: 1000, dead_miles: 1000, mpg: 10 };
-  const owner = renderOwnerResults(inputs);
-  const hired = renderOwnerResults({ ...inputs, driver_rate: 0.60 });
-
-  assert.equal(hired.result.total - owner.result.total, 1200);
-  assert.equal(hired.result.deadMileCost - owner.result.deadMileCost, 600);
-  assert.equal(hired.elements.get('ds-dead-cost').textContent, '$600.00');
-  assert.equal(hired.elements.get('ds-dead-cost-weekly').textContent, '$138.46/week');
-  assert.match(hired.elements.get('dead-callout').textContent, /\$600\.00 in hired-driver wages/);
-  assert.doesNotMatch(owner.elements.get('dead-callout').textContent, /hired-driver wages/);
+test('the deadhead callout shows the budgeted fuel, DEF, and maintenance cost', () => {
+  const { elements } = renderOwnerResults(scenario);
+  assert.equal(elements.get('ds-dead-cost').textContent, '$70.00');
+  assert.equal(elements.get('ds-dead-cost-weekly').textContent, '$16.15/week');
+  assert.match(elements.get('dead-callout').textContent, /fuel, DEF, and maintenance reserves for empty miles/);
 });
 
 test('owner draw alone is valid and remains outside business costs', () => {
-  const baseline = context.calculate({ ...scenario, driver_rate: 0, owner_draw: 0 });
-  const draw = context.calculate({ ...scenario, driver_rate: 0, owner_draw: 300 });
+  const baseline = context.calculate({ ...scenario, owner_draw: 0 });
+  const draw = context.calculate(scenario);
   assert.equal(baseline.valid, true);
   assert.equal(draw.valid, true);
   assert.equal(draw.ownerDraw, 300);
@@ -308,9 +308,175 @@ test('company drivers use only total mileage and their dollar-per-mile pay rate'
   ]) assert.equal(context.calculateCompanyDriver(input).valid, false);
 });
 
+test('the carrier budget includes gross mileage wages and employer costs once', () => {
+  const inputs = {
+    ...carrierBase, miles: 10000, dead_miles: 1000, paid_miles: 11000,
+    revenue: 18000, mpg: 10, fuel_price: 4, def: 100, oil_rate: 0.05,
+    truck_pay: 1000, trailer_pay: 200, primary_liability: 500, cargo_ins: 100,
+    truck_reg: 1200, admin: 150, driver_pay_rate: 0.60, employer_costs: 600
+  };
+  const result = context.calculateCarrierCost(inputs);
+  assert.equal(result.valid, true);
+  assert.equal(result.baseCost, 7100);
+  assert.equal(result.grossWages, 6600);
+  assert.equal(result.employerCosts, 600);
+  assert.equal(result.driverCost, 7200);
+  assert.equal(result.total, 14300);
+  assert.equal(result.costPerMile, 1.30);
+  assert.equal(result.cashRemaining, 3700);
+  close(result.cashRemainingPct, 3700 / 18000 * 100);
+  close(result.cashRemainingPerMile, 3700 / 11000);
+
+  const fewerPaidMiles = context.calculateCarrierCost({ ...inputs, paid_miles: 9000 });
+  assert.equal(fewerPaidMiles.grossWages, 5400);
+  assert.equal(fewerPaidMiles.totalMiles, 11000);
+  close(fewerPaidMiles.costPerMile, 13100 / 11000);
+});
+
+test('carrier cash ratios use their own denominators', () => {
+  const inputs = { ...carrierBase, miles: 900, dead_miles: 100, mpg: 10, employer_costs: 100 };
+  const noRevenue = context.calculateCarrierCost(inputs);
+  assert.equal(noRevenue.cashRemainingPct, null);
+  assert.equal(noRevenue.cashRemainingPerMile, -0.1);
+  const noMileage = context.calculateCarrierCost({ ...inputs, miles: 0, dead_miles: 0, revenue: 1000 });
+  assert.equal(noMileage.costPerMile, null);
+  assert.equal(noMileage.cashRemainingPct, 90);
+  assert.equal(noMileage.cashRemainingPerMile, null);
+  assert.equal(context.calculateCarrierCost({ ...inputs, employer_costs: -1 }).valid, false);
+});
+
+test('a leased-on load allocates the truck budget and applies the carrier fee to gross offer pay', () => {
+  const result = context.calculateLoadOffer(
+    { grossOffer: 1500, loadedMiles: 500, deadheadMiles: 100 },
+    { costBeforeFee: 2000, totalMiles: 1000, feeRate: 0.12 }
+  );
+  assert.equal(result.valid, true);
+  assert.equal(result.tripMiles, 600);
+  assert.equal(result.tripCost, 1200);
+  assert.equal(result.carrierFee, 180);
+  assert.equal(result.estimatedProfit, 120);
+  assert.equal(result.profitMargin, 8);
+  assert.equal(result.profitPerMile, 0.20);
+  assert.equal(context.roundUpTarget(result.minimumGrossOffer, 2), 1363.64);
+});
+
+test('monthly-only errors leave load estimates available from valid truck costs', () => {
+  const offer = { grossOffer: 1500, loadedMiles: 500, deadheadMiles: 100 };
+  const ownerInputs = {
+    ...base, miles: 900, dead_miles: 100, mpg: 10, other_fixed: 2000, carrier_pct: 12
+  };
+  const carrierInputs = {
+    ...carrierBase, miles: 900, dead_miles: 100, mpg: 10, other_fixed: 1400,
+    paid_miles: 1000, driver_pay_rate: 0.50, employer_costs: 100
+  };
+  for (const [calculateMonthly, inputs, invalidMonthly, blocked, expected] of [
+    [context.calculate, ownerInputs,
+      [{ revenue: NaN }, { escrow: -1 }, { owner_draw: -1 }, { dead_target_pct: 101 }, { revenue: 1e308 }],
+      [{ mpg: 0 }, { fuel_price: NaN }, { carrier_pct: 100 }], 120],
+    [context.calculateCarrierCost, carrierInputs,
+      [{ revenue: NaN }], [{ mpg: 0 }, { employer_costs: -1 }, { paid_miles: NaN }], 300]
+  ]) {
+    for (const changes of invalidMonthly) {
+      const monthly = calculateMonthly({ ...inputs, ...changes });
+      assert.equal(monthly.valid, false);
+      assert.equal(context.calculateLoadOffer(offer, monthly.loadBudget).estimatedProfit, expected);
+    }
+    for (const changes of [...blocked, { miles: 0, dead_miles: 0 }]) {
+      const monthly = calculateMonthly({ ...inputs, ...changes });
+      assert.ok(context.calculateLoadOffer(offer, monthly.loadBudget).errors.budget);
+    }
+  }
+});
+
+test('a load at an exact-cent minimum breaks even and a fractional-cent minimum rounds up', () => {
+  for (const [costBeforeFee, feeRate, loadedMiles, grossOffer, nextCent] of [
+    [1078, 0.12, 600, 735, 735.01],
+    [1100, 0, 400, 440, 440.01],
+    [70, 0.93, 1000, 1000, 1000.01]
+  ]) {
+    const offer = { grossOffer, loadedMiles, deadheadMiles: 0 };
+    const budget = { costBeforeFee, totalMiles: 1000, feeRate };
+    const exact = context.calculateLoadOffer(offer, budget);
+    assert.equal(context.roundUpTarget(exact.minimumGrossOffer, 2), grossOffer);
+    assert.equal(exact.estimatedProfit, 0);
+
+    const higherCost = context.calculateLoadOffer(offer, { ...budget, costBeforeFee: costBeforeFee + 0.0001 });
+    assert.equal(context.roundUpTarget(higherCost.minimumGrossOffer, 2), nextCent);
+    assert.ok(higherCost.estimatedProfit < 0);
+  }
+});
+
+test('load estimates require a monthly mileage basis and positive loaded miles', () => {
+  const offer = { grossOffer: 0, loadedMiles: 100, deadheadMiles: 0 };
+  const budget = { costBeforeFee: 2000, totalMiles: 1000, feeRate: 0.12 };
+  const noPay = context.calculateLoadOffer(offer, budget);
+  assert.equal(noPay.valid, true);
+  assert.equal(noPay.estimatedProfit, -200);
+  assert.equal(noPay.profitMargin, null);
+  assert.equal(noPay.profitPerMile, -2);
+  assert.equal(context.calculateLoadOffer(offer, null).valid, false);
+  assert.equal(context.calculateLoadOffer(offer, { ...budget, totalMiles: 0 }).valid, false);
+  assert.equal(context.calculateLoadOffer({ ...offer, loadedMiles: 0 }, budget).valid, false);
+  assert.equal(context.calculateLoadOffer({ ...offer, deadheadMiles: -1 }, budget).valid, false);
+});
+
+test('a company load allocates the carrier budget including driver wages and employer costs', () => {
+  const carrier = context.calculateCarrierCost({
+    ...carrierBase, miles: 10000, dead_miles: 1000, paid_miles: 11000,
+    revenue: 26000, mpg: 10, other_fixed: 14800, driver_pay_rate: 0.60, employer_costs: 600
+  });
+  assert.equal(carrier.total, 22000);
+  const result = context.calculateLoadOffer(
+    { grossOffer: 1500, loadedMiles: 500, deadheadMiles: 100 },
+    { costBeforeFee: carrier.total, totalMiles: carrier.totalMiles, feeRate: 0 }
+  );
+  assert.equal(result.valid, true);
+  assert.equal(result.tripCost, 1200);
+  assert.equal(result.carrierFee, 0);
+  assert.equal(result.minimumGrossOffer, 1200);
+  assert.equal(result.estimatedProfit, 300);
+  assert.equal(result.profitMargin, 20);
+  assert.equal(result.profitPerMile, 0.50);
+});
+
+test('the carrier applies a gross revenue fee once to monthly revenue and once to a load', () => {
+  const inputs = {
+    ...carrierBase, miles: 10000, dead_miles: 1000, paid_miles: 11000,
+    revenue: 26000, mpg: 10, other_fixed: 14800, driver_pay_rate: 0.60, employer_costs: 600,
+    revenue_fee_pct: 5
+  };
+  const offer = { grossOffer: 1500, loadedMiles: 500, deadheadMiles: 100 };
+  const carrier = context.calculateCarrierCost(inputs);
+  assert.equal(carrier.valid, true);
+  assert.equal(carrier.driverCost, 7200);
+  assert.equal(carrier.revenueFee, 1300);
+  assert.equal(carrier.total, 23300);
+  assert.equal(carrier.cashRemaining, 2700);
+
+  const load = context.calculateLoadOffer(offer, carrier.loadBudget);
+  assert.equal(load.tripCost, 1200);
+  assert.equal(load.carrierFee, 75);
+  assert.equal(load.estimatedProfit, 225);
+  assert.equal(load.profitMargin, 15);
+  assert.equal(load.profitPerMile, 0.375);
+
+  const withoutRevenue = context.calculateCarrierCost({ ...inputs, revenue: NaN });
+  assert.equal(context.calculateLoadOffer(offer, withoutRevenue.loadBudget).estimatedProfit, 225);
+  for (const revenue_fee_pct of [-1, NaN, 100]) {
+    const invalid = context.calculateCarrierCost({ ...inputs, revenue_fee_pct });
+    assert.ok(invalid.errors.revenue_fee_pct);
+    assert.ok(context.calculateLoadOffer(offer, invalid.loadBudget).errors.budget);
+  }
+
+  const { revenue_fee_pct, ...previousInputs } = inputs;
+  const withoutFee = context.calculateCarrierCost(previousInputs);
+  assert.equal(withoutFee.revenueFee, 0);
+  assert.equal(context.calculateLoadOffer(offer, withoutFee.loadBudget).estimatedProfit, 300);
+});
+
 test('calculator pages expose valid defaults for their own calculation schema', () => {
   function readPageInputs(file) {
-    const html = readFileSync(path.join(root, file), 'utf8');
+    const html = readCalculatorPage(file);
     const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
     assert.equal(ids.length, new Set(ids).size, `${file} should have unique element IDs`);
     const inputIds = [];
@@ -324,13 +490,28 @@ test('calculator pages expose valid defaults for their own calculation schema', 
   }
 
   const ownerPage = readPageInputs('owner-operator.html');
+  const carrierPage = readPageInputs('carrier-cost.html');
   const companyPage = readPageInputs('company-driver.html');
   const companyIds = vm.runInContext('Object.keys(COMPANY_FIELDS)', context);
   assert.deepEqual([...ownerPage.inputIds].sort(), [...ownerIds, 'broker_rate'].sort());
+  assert.deepEqual([...carrierPage.inputIds].sort(), [...carrierIds].sort());
   assert.deepEqual([...companyPage.inputIds].sort(), [...companyIds].sort());
-  assert.equal(context.calculate(ownerPage.defaults).valid, true);
+  const ownerBudget = context.calculate(ownerPage.defaults);
+  assert.equal(ownerBudget.valid, true);
+  const optionalCharges = { cargo_ins: 150, primary_liability: 240, ifta_fee: 20, ucr: 60, ifta_sticker: 12 };
+  for (const id of Object.keys(optionalCharges)) {
+    assert.equal(ownerPage.defaults[id], 0, id);
+  }
+  const budgetWithCharges = context.calculate({ ...ownerPage.defaults, ...optionalCharges });
+  close(budgetWithCharges.total - ownerBudget.total, 150 + 240 + 20 + (60 + 12) / 12);
   assert.equal(context.calculateCompanyDriver(companyPage.defaults).valid, true);
   assert.doesNotMatch(ownerPage.html, /company-panel|mode-switch|mode-company/);
+  assert.match(ownerPage.html, /href="carrier-cost\.html"/);
+  assert.match(carrierPage.html, /href="owner-operator\.html">Leased-on Owner-Operator/);
+  const carrierBudget = context.calculateCarrierCost(carrierPage.defaults);
+  assert.equal(carrierBudget.valid, true);
+  assert.equal(carrierBudget.driverCost, 7200);
+  assert.equal(carrierPage.defaults.revenue_fee_pct, 0);
   assert.doesNotMatch(companyPage.html, /owner-panel|mode-switch|mode-owner/);
   assert.equal(context.formatCurrency(Infinity), '—');
   assert.equal(context.formatCurrency(null), '—');

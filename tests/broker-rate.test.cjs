@@ -3,20 +3,20 @@ const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
+const { readCalculatorPage } = require('./calculator-page-fixture.cjs');
 
 function setup() {
   const root = path.join(__dirname, '..');
-  const html = readFileSync(path.join(root, 'owner-operator.html'), 'utf8');
+  const html = readCalculatorPage('owner-operator.html');
   const elements = {};
   for (const [tag] of html.matchAll(/<input\b[^>]*>/g)) {
     const id = tag.match(/\bid="([^"]+)"/)[1];
     elements[id] = {
-      id, value: tag.match(/\bvalue="([^"]+)"/)[1], disabled: false,
+      id, value: tag.match(/\bvalue="([^"]+)"/)[1], disabled: /\bdisabled\b/.test(tag),
       validity: { badInput: false }, required: /\brequired\b/.test(tag),
       closest: () => null, addEventListener(type, callback) { this[type] = callback; }
     };
   }
-  elements['driver-draw-warning'] = { hidden: true, textContent: '' };
   let displayed;
   const context = vm.createContext({
     document: {
@@ -57,6 +57,25 @@ test('broker rate and gross revenue update each other and connected results', ()
   assert.equal(app.elements.broker_rate.value, '3');
   app.edit('miles', '1000');
   assert.equal(app.elements.revenue.value, '3000');
+});
+
+test('carrier fee, refundable escrow, and owner draw work together on the leased-on page', () => {
+  const app = setup();
+  assert.equal(app.elements.driver_rate, undefined);
+  app.edit('revenue', '1000');
+  assert.equal(app.result().carrierTotal, 120);
+
+  app.edit('carrier_pct', '15');
+  app.edit('escrow', '275');
+  app.edit('owner_draw', '500');
+  const result = app.result();
+  assert.equal(result.carrierTotal, 150);
+  assert.equal(result.escrowContribution, 275);
+  assert.equal(result.ownerDraw, 500);
+  assert.equal(result.cashAfterDraw, 1000 - result.total - 275 - 500);
+  for (const id of ['carrier_pct', 'escrow', 'owner_draw']) {
+    assert.equal(app.elements[id].disabled, false);
+  }
 });
 
 test('derived rate retains precision until edited', () => {

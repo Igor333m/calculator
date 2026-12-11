@@ -21,6 +21,8 @@ function renderResults(result) {
   for (const [id, key] of Object.entries(amounts)) {
     setAmount(id, result?.[key], 2, key.startsWith('cash') || key.startsWith('weeklyCash'));
   }
+  setAmount('r-cash-after-draw-pct', result?.cashAfterDrawPct, 1, true, formatPercent);
+  setAmount('r-cash-after-draw-per-mile', result?.cashAfterDrawPerMile, 2, true);
   document.getElementById('r-fuel-cost-per-mile').textContent = formatPerMile(result?.fuelCostPerMile);
 }
 
@@ -29,4 +31,16 @@ function renderCompanyDriver(result) {
   setAmount('company-weekly-pay', result?.weeklyPay);
   setAmount('company-annual-pay', result?.annualPay);
   setAmount('company-pay-per-mile', result?.payPerMile, 3);
+}
+
+function renderCarrierCost(result) {
+  setAmount('carrier-cost-per-mile', result?.costPerMile, 3);
+  setAmount('carrier-total-cost', result?.total);
+  setAmount('carrier-revenue-fee', result?.revenueFee);
+  setAmount('carrier-driver-cost', result?.driverCost);
+  setAmount('carrier-gross-wages', result?.grossWages);
+  setAmount('carrier-employer-costs', result?.employerCosts);
+  setAmount('carrier-cash-remaining', result?.cashRemaining, 2, true);
+  setAmount('carrier-cash-pct', result?.cashRemainingPct, 1, true, formatPercent);
+  setAmount('carrier-cash-per-mile', result?.cashRemainingPerMile, 2, true);
 }
