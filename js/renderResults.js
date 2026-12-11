@@ -36,6 +36,7 @@ function renderCompanyDriver(result) {
 function renderCarrierCost(result) {
   setAmount('carrier-cost-per-mile', result?.costPerMile, 3);
   setAmount('carrier-total-cost', result?.total);
+  setAmount('carrier-revenue-fee', result?.revenueFee);
   setAmount('carrier-driver-cost', result?.driverCost);
   setAmount('carrier-gross-wages', result?.grossWages);
   setAmount('carrier-employer-costs', result?.employerCosts);

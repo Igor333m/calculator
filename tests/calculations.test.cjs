@@ -3,6 +3,7 @@ const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
+const { readCalculatorPage } = require('./calculator-page-fixture.cjs');
 
 const root = path.join(__dirname, '..');
 const context = vm.createContext({});
@@ -85,6 +86,8 @@ test('after-draw cash metrics use gross revenue and all business miles', () => {
   for (const [changes, expectedPercent, expectedPerMile] of [
     [{}, '10.0%', '$0.25'],
     [{ owner_draw: 10000 }, '-10.0%', '-$0.25'],
+    [{ owner_draw: 7508 }, '-0.0%', '-$0.00'],
+    [{ owner_draw: 7500 }, '0.0%', '$0.00'],
     [{ revenue: 0 }, '—', '-$2.00'],
     [{ miles: 0, dead_miles: 0 }, '28.0%', '—']
   ]) {
@@ -158,7 +161,7 @@ test('more deadhead raises the loaded-mile target and covers the required monthl
 });
 
 test('a $6,000 owner draw is funded at the displayed loaded-mile target as deadhead grows', () => {
-  const html = readFileSync(path.join(root, 'owner-operator.html'), 'utf8');
+  const html = readCalculatorPage('owner-operator.html');
   const defaults = Object.fromEntries([...html.matchAll(/<input\b[^>]*>/g)].map(([tag]) => [
     tag.match(/\bid="([^"]+)"/)[1], Number(tag.match(/\bvalue="([^"]+)"/)[1])
   ]));
@@ -357,6 +360,52 @@ test('a leased-on load allocates the truck budget and applies the carrier fee to
   assert.equal(context.roundUpTarget(result.minimumGrossOffer, 2), 1363.64);
 });
 
+test('monthly-only errors leave load estimates available from valid truck costs', () => {
+  const offer = { grossOffer: 1500, loadedMiles: 500, deadheadMiles: 100 };
+  const ownerInputs = {
+    ...base, miles: 900, dead_miles: 100, mpg: 10, other_fixed: 2000, carrier_pct: 12
+  };
+  const carrierInputs = {
+    ...carrierBase, miles: 900, dead_miles: 100, mpg: 10, other_fixed: 1400,
+    paid_miles: 1000, driver_pay_rate: 0.50, employer_costs: 100
+  };
+  for (const [calculateMonthly, inputs, invalidMonthly, blocked, expected] of [
+    [context.calculate, ownerInputs,
+      [{ revenue: NaN }, { escrow: -1 }, { owner_draw: -1 }, { dead_target_pct: 101 }, { revenue: 1e308 }],
+      [{ mpg: 0 }, { fuel_price: NaN }, { carrier_pct: 100 }], 120],
+    [context.calculateCarrierCost, carrierInputs,
+      [{ revenue: NaN }], [{ mpg: 0 }, { employer_costs: -1 }, { paid_miles: NaN }], 300]
+  ]) {
+    for (const changes of invalidMonthly) {
+      const monthly = calculateMonthly({ ...inputs, ...changes });
+      assert.equal(monthly.valid, false);
+      assert.equal(context.calculateLoadOffer(offer, monthly.loadBudget).estimatedProfit, expected);
+    }
+    for (const changes of [...blocked, { miles: 0, dead_miles: 0 }]) {
+      const monthly = calculateMonthly({ ...inputs, ...changes });
+      assert.ok(context.calculateLoadOffer(offer, monthly.loadBudget).errors.budget);
+    }
+  }
+});
+
+test('a load at an exact-cent minimum breaks even and a fractional-cent minimum rounds up', () => {
+  for (const [costBeforeFee, feeRate, loadedMiles, grossOffer, nextCent] of [
+    [1078, 0.12, 600, 735, 735.01],
+    [1100, 0, 400, 440, 440.01],
+    [70, 0.93, 1000, 1000, 1000.01]
+  ]) {
+    const offer = { grossOffer, loadedMiles, deadheadMiles: 0 };
+    const budget = { costBeforeFee, totalMiles: 1000, feeRate };
+    const exact = context.calculateLoadOffer(offer, budget);
+    assert.equal(context.roundUpTarget(exact.minimumGrossOffer, 2), grossOffer);
+    assert.equal(exact.estimatedProfit, 0);
+
+    const higherCost = context.calculateLoadOffer(offer, { ...budget, costBeforeFee: costBeforeFee + 0.0001 });
+    assert.equal(context.roundUpTarget(higherCost.minimumGrossOffer, 2), nextCent);
+    assert.ok(higherCost.estimatedProfit < 0);
+  }
+});
+
 test('load estimates require a monthly mileage basis and positive loaded miles', () => {
   const offer = { grossOffer: 0, loadedMiles: 100, deadheadMiles: 0 };
   const budget = { costBeforeFee: 2000, totalMiles: 1000, feeRate: 0.12 };
@@ -390,9 +439,44 @@ test('a company load allocates the carrier budget including driver wages and emp
   assert.equal(result.profitPerMile, 0.50);
 });
 
+test('the carrier applies a gross revenue fee once to monthly revenue and once to a load', () => {
+  const inputs = {
+    ...carrierBase, miles: 10000, dead_miles: 1000, paid_miles: 11000,
+    revenue: 26000, mpg: 10, other_fixed: 14800, driver_pay_rate: 0.60, employer_costs: 600,
+    revenue_fee_pct: 5
+  };
+  const offer = { grossOffer: 1500, loadedMiles: 500, deadheadMiles: 100 };
+  const carrier = context.calculateCarrierCost(inputs);
+  assert.equal(carrier.valid, true);
+  assert.equal(carrier.driverCost, 7200);
+  assert.equal(carrier.revenueFee, 1300);
+  assert.equal(carrier.total, 23300);
+  assert.equal(carrier.cashRemaining, 2700);
+
+  const load = context.calculateLoadOffer(offer, carrier.loadBudget);
+  assert.equal(load.tripCost, 1200);
+  assert.equal(load.carrierFee, 75);
+  assert.equal(load.estimatedProfit, 225);
+  assert.equal(load.profitMargin, 15);
+  assert.equal(load.profitPerMile, 0.375);
+
+  const withoutRevenue = context.calculateCarrierCost({ ...inputs, revenue: NaN });
+  assert.equal(context.calculateLoadOffer(offer, withoutRevenue.loadBudget).estimatedProfit, 225);
+  for (const revenue_fee_pct of [-1, NaN, 100]) {
+    const invalid = context.calculateCarrierCost({ ...inputs, revenue_fee_pct });
+    assert.ok(invalid.errors.revenue_fee_pct);
+    assert.ok(context.calculateLoadOffer(offer, invalid.loadBudget).errors.budget);
+  }
+
+  const { revenue_fee_pct, ...previousInputs } = inputs;
+  const withoutFee = context.calculateCarrierCost(previousInputs);
+  assert.equal(withoutFee.revenueFee, 0);
+  assert.equal(context.calculateLoadOffer(offer, withoutFee.loadBudget).estimatedProfit, 300);
+});
+
 test('calculator pages expose valid defaults for their own calculation schema', () => {
   function readPageInputs(file) {
-    const html = readFileSync(path.join(root, file), 'utf8');
+    const html = readCalculatorPage(file);
     const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((match) => match[1]);
     assert.equal(ids.length, new Set(ids).size, `${file} should have unique element IDs`);
     const inputIds = [];
@@ -423,10 +507,11 @@ test('calculator pages expose valid defaults for their own calculation schema', 
   assert.equal(context.calculateCompanyDriver(companyPage.defaults).valid, true);
   assert.doesNotMatch(ownerPage.html, /company-panel|mode-switch|mode-company/);
   assert.match(ownerPage.html, /href="carrier-cost\.html"/);
-  assert.match(carrierPage.html, /href="owner-operator\.html"/);
+  assert.match(carrierPage.html, /href="owner-operator\.html">Leased-on Owner-Operator/);
   const carrierBudget = context.calculateCarrierCost(carrierPage.defaults);
   assert.equal(carrierBudget.valid, true);
   assert.equal(carrierBudget.driverCost, 7200);
+  assert.equal(carrierPage.defaults.revenue_fee_pct, 0);
   assert.doesNotMatch(companyPage.html, /owner-panel|mode-switch|mode-owner/);
   assert.equal(context.formatCurrency(Infinity), '—');
   assert.equal(context.formatCurrency(null), '—');

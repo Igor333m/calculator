@@ -11,9 +11,8 @@ const CATS = [
 ];
 const MONTHLY_TO_WEEKLY = 52 / 12;
 
-const TRUCK_FIELDS = {
-  miles: 'Loaded miles', revenue: 'Monthly gross freight revenue',
-  dead_miles: 'Deadhead miles',
+const TRUCK_COST_FIELDS = {
+  miles: 'Loaded miles', dead_miles: 'Deadhead miles',
   mpg: 'Truck MPG', fuel_price: 'Fuel price', def: 'DEF budget',
   trailer_interchange: 'Trailer interchange insurance',
   phys_damage: 'Truck physical damage insurance', cargo_ins: 'Cargo insurance',
@@ -26,21 +25,30 @@ const TRUCK_FIELDS = {
   tolls: 'Tolls and scales', eld: 'ELD and technology', other_variable: 'Other operating costs'
 };
 
-const OWNER_FIELDS = {
-  ...TRUCK_FIELDS,
-  dead_target_pct: 'Deadhead target',
+const OWNER_COST_FIELDS = {
+  ...TRUCK_COST_FIELDS,
   occ_accident: 'Occupational accident insurance', bobtail: 'Bobtail insurance',
   ntl: 'Non-trucking liability', dot_physical: 'DOT physical',
-  escrow: 'Escrow contributions', owner_draw: 'Owner-draw target',
   carrier_pct: 'Carrier percentage', admin: 'Admin and bookkeeping'
 };
 
-const CARRIER_FIELDS = {
-  ...TRUCK_FIELDS,
+const CARRIER_COST_FIELDS = {
+  ...TRUCK_COST_FIELDS,
   admin: 'Allocated company overhead',
   paid_miles: 'Paid driver miles', driver_pay_rate: 'Driver pay per paid mile',
-  employer_costs: 'Employer-paid costs'
+  employer_costs: 'Employer-paid costs', revenue_fee_pct: 'Revenue fee percentage'
 };
+
+const MONTHLY_REVENUE_FIELD = { revenue: 'Monthly gross freight revenue' };
+
+const OWNER_FIELDS = {
+  ...OWNER_COST_FIELDS,
+  ...MONTHLY_REVENUE_FIELD,
+  dead_target_pct: 'Deadhead target',
+  escrow: 'Escrow contributions', owner_draw: 'Owner-draw target'
+};
+
+const CARRIER_FIELDS = { ...CARRIER_COST_FIELDS, ...MONTHLY_REVENUE_FIELD };
 
 const COMPANY_FIELDS = {
   company_miles: 'Monthly business miles',

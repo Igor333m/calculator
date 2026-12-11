@@ -18,7 +18,7 @@
       <div class="calculator-header-copy">
         <h1>Carrier Cost Calculator</h1>
         <p>Monthly cash planning for company trucks and drivers</p>
-        <a class="calculator-nav-link" href="owner-operator.html">Owner-Operator Cost Calculator</a>
+        <a class="calculator-nav-link" href="owner-operator.html">Leased-on Owner-Operator Cost Calculator</a>
       </div>
     </div>
   </div>
@@ -36,7 +36,11 @@
         <div class="result-card">
           <div class="r-label">Monthly business budget</div>
           <div class="r-value" id="carrier-total-cost">—</div>
-          <div class="r-sub">Truck costs, reserves, and total driver cost</div>
+          <div class="r-sub">Truck costs, reserves, driver costs, and revenue fees</div>
+          <div class="result-divider">
+            <div class="r-sub">Fee on monthly gross revenue</div>
+            <div class="r-value r-value-sm" id="carrier-revenue-fee">—</div>
+          </div>
         </div>
         <div class="result-card">
           <div class="r-label">Monthly driver cost</div>
@@ -180,36 +184,18 @@
         <div class="section">
           <div class="section-head"><span class="ico" aria-hidden="true">⛽</span> Fuel</div>
           <div class="field-list">
-            <div class="field">
-              <label for="fuel_price">Fuel price ($/gallon)</label>
-              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="fuel_price" value="5.64" step="0.01" required></div>
-            </div>
-            <div class="field">
-              <label for="mpg">Truck MPG</label>
-              <div class="input-wrap"><input type="number" id="mpg" value="6.5" min="0.1" step="0.1" required class="no-prefix"></div>
-            </div>
-            <div class="field">
-              <label for="def">DEF cost ($/month)</label>
-              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="def" value="120" step="0.01"></div>
-            </div>
+            <div class="field" data-truck-input="fuel_price"></div>
+            <div class="field" data-truck-input="mpg"></div>
+            <div class="field" data-truck-input="def"></div>
           </div>
         </div>
 
         <div class="section">
           <div class="section-head"><span class="ico" aria-hidden="true">🔧</span> Maintenance &amp; Tire Reserves</div>
           <div class="field-list">
-            <div class="field">
-              <label for="oil_rate">Oil &amp; service reserve ($/business mile)</label>
-              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="oil_rate" value="0.023" step="0.001"></div>
-            </div>
-            <div class="field">
-              <label for="tires_rate">Tire reserve ($/business mile)</label>
-              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="tires_rate" value="0.045" step="0.001"></div>
-            </div>
-            <div class="field">
-              <label for="repairs_rate">Repair reserve ($/business mile)</label>
-              <div class="input-wrap"><span class="prefix">$</span><input type="number" id="repairs_rate" value="0.140" step="0.001"></div>
-            </div>
+            <div class="field" data-truck-input="oil_rate"></div>
+            <div class="field" data-truck-input="tires_rate"></div>
+            <div class="field" data-truck-input="repairs_rate"></div>
           </div>
         </div>
 
@@ -232,6 +218,14 @@
             <div class="field">
               <label for="other_variable">Other variable costs ($/month)</label>
               <div class="input-wrap"><span class="prefix">$</span><input type="number" id="other_variable" value="100" step="0.01"></div>
+            </div>
+            <div class="field">
+              <label for="revenue_fee_pct">Revenue fee (% of gross freight revenue)</label>
+              <div class="input-wrap">
+                <input type="number" id="revenue_fee_pct" value="0" min="0" step="0.01" class="no-prefix input-with-suffix" aria-describedby="carrier-revenue-fee-help">
+                <span class="suffix-label">%</span>
+              </div>
+              <p class="input-help" id="carrier-revenue-fee-help">Enter fees charged as a share of gross freight revenue. Add flat fees under Other variable costs.</p>
             </div>
           </div>
         </div>

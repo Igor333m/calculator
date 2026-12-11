@@ -3,10 +3,11 @@ const { readFileSync } = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 const { test } = require('node:test');
+const { readCalculatorPage } = require('./calculator-page-fixture.cjs');
 
 function setup() {
   const root = path.join(__dirname, '..');
-  const html = readFileSync(path.join(root, 'owner-operator.html'), 'utf8');
+  const html = readCalculatorPage('owner-operator.html');
   const elements = {};
   for (const [tag] of html.matchAll(/<input\b[^>]*>/g)) {
     const id = tag.match(/\bid="([^"]+)"/)[1];

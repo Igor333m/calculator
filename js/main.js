@@ -79,12 +79,12 @@ function syncBrokerRate(changedId) {
 
 function runCalculator() {
   const inputs = readInputs(calculatorType);
-  let result = (calculateForPage[calculatorType] ?? calculate)(inputs);
-  if (calculatorType === 'owner' && brokerRateInvalid) {
-    result = { valid: false, errors: { ...result.errors, broker_rate: 'Enter a valid non-negative broker rate.' } };
-  }
-  renderValidation(result.errors);
-  const displayResult = result.valid ? result : null;
+  const result = (calculateForPage[calculatorType] ?? calculate)(inputs);
+  const errors = brokerRateInvalid
+    ? { ...result.errors, broker_rate: 'Enter a valid non-negative broker rate.' }
+    : result.errors;
+  renderValidation(errors);
+  const displayResult = result.valid && !brokerRateInvalid ? result : null;
   if (calculatorType === 'company') {
     renderCompanyDriver(displayResult);
   } else if (calculatorType === 'carrier') {
@@ -94,14 +94,7 @@ function runCalculator() {
     renderBreakdown(displayResult, inputs);
     renderDeadMiles(displayResult);
   }
-  if (updateLoadOfferBudget) {
-    const isLeasedOn = calculatorType === 'owner';
-    updateLoadOfferBudget(displayResult && {
-      totalMiles: displayResult.totalMiles,
-      costBeforeFee: isLeasedOn ? displayResult.baseCost : displayResult.total,
-      feeRate: isLeasedOn ? inputs.carrier_pct / 100 : 0
-    });
-  }
+  updateLoadOfferBudget?.(result.loadBudget);
 }
 
 document.querySelectorAll('input').forEach((element) => {

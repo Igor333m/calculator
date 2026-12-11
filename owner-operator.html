@@ -28,7 +28,7 @@
 
     <section id="owner-panel" aria-label="Leased-on owner-operator calculator">
     <p class="section-note">Replace the examples with your monthly budget. Count each cost once, including charges passed through by your carrier. Weekly and annual figures are estimates based on that budget.</p>
-    <div class="results-bar owner-results-bar">
+    <div class="results-bar results-bar-three-cards">
       <div class="result-card">
         <div class="r-label">Revenue per mile driven (RPM)</div>
         <div class="r-value" id="r-revenue-per-mile">—</div>
@@ -287,18 +287,9 @@
       <div class="section">
         <div class="section-head"><span class="ico">⛽</span> Fuel</div>
         <div class="field-list">
-          <div class="field" title="Current fuel price per gallon.">
-            <label>Fuel price ($/gallon)</label>
-            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="fuel_price" value="5.64" step="0.01" required></div>
-          </div>
-          <div class="field" title="Truck fuel efficiency in miles per gallon.">
-            <label>Truck MPG</label>
-            <div class="input-wrap"><input type="number" id="mpg" value="6.5" min="0.1" step="0.1" required class="no-prefix"></div>
-          </div>
-          <div class="field" title="Monthly cost for Diesel Exhaust Fluid (DEF).">
-            <label>DEF cost ($/month)</label>
-            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="def" value="120"></div>
-          </div>
+          <div class="field" data-truck-input="fuel_price" title="Current fuel price per gallon."></div>
+          <div class="field" data-truck-input="mpg" title="Truck fuel efficiency in miles per gallon."></div>
+          <div class="field" data-truck-input="def" title="Monthly cost for Diesel Exhaust Fluid (DEF)."></div>
           <div class="inline-summary">
             <span>Monthly fuel + DEF <strong id="r-monthly-fuel">—</strong></span>
             <span>Weekly estimate <strong id="r-weekly-fuel">—</strong></span>
@@ -312,19 +303,13 @@
         <div class="section-head"><span class="ico">🔧</span> Maintenance & Tire Reserves</div>
         <div class="field-list">
           <p class="input-help">Your reserve rates apply to every business mile, loaded or empty. Sample rates are illustrative.</p>
-          <div class="field">
-            <label>Oil & service reserve ($/business mile)</label>
-            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="oil_rate" value="0.023" step="0.001"></div>
+          <div class="field" data-truck-input="oil_rate">
             <div class="input-help">Monthly budget: <span id="reserve-oil-monthly">—</span></div>
           </div>
-          <div class="field">
-            <label>Tire reserve ($/business mile)</label>
-            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="tires_rate" value="0.045" step="0.001"></div>
+          <div class="field" data-truck-input="tires_rate">
             <div class="input-help">Monthly budget: <span id="reserve-tires-monthly">—</span></div>
           </div>
-          <div class="field">
-            <label>Repair reserve ($/business mile)</label>
-            <div class="input-wrap"><span class="prefix">$</span><input type="number" id="repairs_rate" value="0.140" step="0.001"></div>
+          <div class="field" data-truck-input="repairs_rate">
             <div class="input-help">Monthly budget: <span id="reserve-repairs-monthly">—</span></div>
           </div>
         </div>

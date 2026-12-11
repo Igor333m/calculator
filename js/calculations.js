@@ -10,8 +10,10 @@ function validateInputs(inputs, fields) {
   if ('mpg' in fields && Number.isFinite(inputs.mpg) && inputs.mpg <= 0) {
     errors.mpg = 'Truck MPG must be greater than zero.';
   }
-  if ('carrier_pct' in fields && Number.isFinite(inputs.carrier_pct) && inputs.carrier_pct >= 100) {
-    errors.carrier_pct = 'Carrier percentage must be less than 100%.';
+  for (const id of ['carrier_pct', 'revenue_fee_pct']) {
+    if (id in fields && Number.isFinite(inputs[id]) && inputs[id] >= 100) {
+      errors[id] = fields[id] + ' must be less than 100%.';
+    }
   }
   if ('dead_target_pct' in fields && Number.isFinite(inputs.dead_target_pct) && inputs.dead_target_pct > 100) {
     errors.dead_target_pct = 'Deadhead target must be between 0% and 100%.';
@@ -50,6 +52,12 @@ function calculateTruckCosts(inputs, { additionalInsurance = 0, additionalAnnual
   };
 }
 
+function cashAfterCosts(gross, ...costs) {
+  const cash = costs.reduce((remaining, cost) => remaining - cost, gross);
+  // A break-even subtraction can leave a floating-point residual.
+  return Math.abs(cash) <= 2 * Number.EPSILON * gross ? 0 : cash;
+}
+
 function cashRatios(cash, revenue, miles) {
   const percent = revenue > 0 ? cash / revenue * 100 : null;
   const perMile = miles > 0 ? cash / miles : null;
@@ -61,7 +69,8 @@ function cashRatios(cash, revenue, miles) {
 
 function calculate(inputs) {
   const errors = validateInputs(inputs, OWNER_FIELDS);
-  if (Object.keys(errors).length) return { valid: false, errors };
+  const invalidFields = Object.keys(errors);
+  if (invalidFields.some((id) => Object.hasOwn(OWNER_COST_FIELDS, id))) return { valid: false, errors };
   const truck = calculateTruckCosts(inputs, {
     additionalInsurance: inputs.occ_accident + inputs.bobtail + inputs.ntl,
     additionalAnnual: inputs.dot_physical
@@ -74,11 +83,14 @@ function calculate(inputs) {
   const deadMiles = inputs.dead_miles;
   const grossRevenue = inputs.revenue;
   const carrierRate = inputs.carrier_pct / 100;
+  const loadBudget = { totalMiles, costBeforeFee: baseCost, feeRate: carrierRate };
+  if (invalidFields.length) return { valid: false, errors, loadBudget };
+
   const carrierTotal = grossRevenue * carrierRate;
   const total = baseCost + carrierTotal;
   const escrowContribution = inputs.escrow;
-  const cashBeforeDraw = grossRevenue - total - escrowContribution;
-  const cashAfterDraw = cashBeforeDraw - inputs.owner_draw;
+  const cashBeforeDraw = cashAfterCosts(grossRevenue, total, escrowContribution);
+  const cashAfterDraw = cashAfterCosts(grossRevenue, total, escrowContribution, inputs.owner_draw);
   const afterDraw = cashRatios(cashAfterDraw, grossRevenue, totalMiles);
   const breakEvenRevenue = baseCost / (1 - carrierRate);
   const ownerTargetRevenue = (baseCost + escrowContribution + inputs.owner_draw) / (1 - carrierRate);
@@ -88,7 +100,7 @@ function calculate(inputs) {
   const deadMileCost = totalMiles > 0
     ? deadMiles * (fuelCostPerMile + maintenanceRate)
     : 0;
-  return finishCalculation({
+  const monthly = finishCalculation({
     ...truck,
     miles, deadMiles, targetPct: inputs.dead_target_pct, grossRevenue,
     ownerDraw: inputs.owner_draw, carrierTotal, total, escrowContribution,
@@ -110,6 +122,7 @@ function calculate(inputs) {
     breakdown: [fuel, monthlyInsurance, equipmentFixed, annualMonthly,
       maintenance, carrierTotal, otherOps]
   });
+  return { ...monthly, loadBudget };
 }
 
 function grossMileagePay(paidMiles, payRate) {
@@ -117,23 +130,32 @@ function grossMileagePay(paidMiles, payRate) {
 }
 
 function calculateCarrierCost(inputs) {
-  const errors = validateInputs(inputs, CARRIER_FIELDS);
-  if (Object.keys(errors).length) return { valid: false, errors };
+  const { revenue_fee_pct = 0 } = inputs;
+  const errors = validateInputs({ ...inputs, revenue_fee_pct }, CARRIER_FIELDS);
+  const invalidFields = Object.keys(errors);
+  if (invalidFields.some((id) => Object.hasOwn(CARRIER_COST_FIELDS, id))) return { valid: false, errors };
   const truck = calculateTruckCosts(inputs);
   const grossWages = grossMileagePay(inputs.paid_miles, inputs.driver_pay_rate);
   const employerCosts = inputs.employer_costs;
   const driverCost = grossWages + employerCosts;
-  const total = truck.baseCost + driverCost;
+  const costBeforeFee = truck.baseCost + driverCost;
+  const feeRate = revenue_fee_pct / 100;
+  const loadBudget = { totalMiles: truck.totalMiles, costBeforeFee, feeRate };
+  if (invalidFields.length) return { valid: false, errors, loadBudget };
+
   const grossRevenue = inputs.revenue;
-  const cashRemaining = grossRevenue - total;
+  const revenueFee = grossRevenue * feeRate;
+  const total = costBeforeFee + revenueFee;
+  const cashRemaining = cashAfterCosts(grossRevenue, total);
   const cash = cashRatios(cashRemaining, grossRevenue, truck.totalMiles);
-  return finishCalculation({
+  const monthly = finishCalculation({
     ...truck,
-    grossRevenue, grossWages, employerCosts, driverCost, total, cashRemaining,
+    grossRevenue, grossWages, employerCosts, driverCost, revenueFee, total, cashRemaining,
     costPerMile: truck.totalMiles > 0 ? total / truck.totalMiles : null,
     cashRemainingPct: cash.percent,
     cashRemainingPerMile: cash.perMile
   });
+  return { ...monthly, loadBudget };
 }
 
 function calculateCompanyDriver(inputs) {
@@ -146,6 +168,16 @@ function calculateCompanyDriver(inputs) {
     annualPay: grossPay * 12,
     payPerMile: inputs.company_miles > 0 ? grossPay / inputs.company_miles : null
   });
+}
+
+function grossNeededForLoad(tripCost, feeRate) {
+  const gross = tripCost / (1 - feeRate);
+  const nearestCent = Math.round(gross * 100) / 100;
+  // Check the nearest cent against costs because a small net rate amplifies roundoff.
+  if (Number.isFinite(nearestCent) && cashAfterCosts(nearestCent, nearestCent * feeRate, tripCost) === 0) {
+    return nearestCent;
+  }
+  return gross;
 }
 
 function calculateLoadOffer(offer, budget) {
@@ -165,11 +197,11 @@ function calculateLoadOffer(offer, budget) {
   const tripMiles = offer.loadedMiles + offer.deadheadMiles;
   const tripCost = budget.costBeforeFee / budget.totalMiles * tripMiles;
   const carrierFee = offer.grossOffer * budget.feeRate;
-  const estimatedProfit = offer.grossOffer - carrierFee - tripCost;
+  const estimatedProfit = cashAfterCosts(offer.grossOffer, carrierFee, tripCost);
   const profit = cashRatios(estimatedProfit, offer.grossOffer, tripMiles);
   return finishCalculation({
     tripMiles, tripCost, carrierFee, estimatedProfit,
-    minimumGrossOffer: tripCost / (1 - budget.feeRate),
+    minimumGrossOffer: grossNeededForLoad(tripCost, budget.feeRate),
     profitMargin: profit.percent,
     profitPerMile: profit.perMile
   });

@@ -1,3 +1,24 @@
+const SHARED_TRUCK_INPUTS = {
+  fuel_price: { label: 'Fuel price ($/gallon)', value: '5.64', step: '0.01', required: true },
+  mpg: { label: 'Truck MPG', value: '6.5', step: '0.1', min: '0.1', currency: false, required: true },
+  def: { label: 'DEF cost ($/month)', value: '120', step: '0.01' },
+  oil_rate: { label: 'Oil &amp; service reserve ($/business mile)', value: '0.023', step: '0.001' },
+  tires_rate: { label: 'Tire reserve ($/business mile)', value: '0.045', step: '0.001' },
+  repairs_rate: { label: 'Repair reserve ($/business mile)', value: '0.140', step: '0.001' }
+};
+
+for (const field of document.querySelectorAll('[data-truck-input]')) {
+  const id = field.dataset.truckInput;
+  const { label, value, step, min = '0', currency = true, required } = SHARED_TRUCK_INPUTS[id];
+  const prefix = currency ? '<span class="prefix">$</span>' : '';
+  const inputClass = currency ? '' : ' class="no-prefix"';
+  const requiredAttribute = required ? ' required' : '';
+  field.insertAdjacentHTML('afterbegin', `
+    <label for="${id}">${label}</label>
+    <div class="input-wrap">${prefix}<input type="number" id="${id}" value="${value}" min="${min}" step="${step}"${requiredAttribute}${inputClass}></div>
+  `);
+}
+
 function getNumericInputValue(id) {
   const element = document.getElementById(id);
   if (!element || element.validity.badInput) return NaN;

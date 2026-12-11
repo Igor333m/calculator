@@ -32,7 +32,7 @@ The total payment earned for hauling freight, before fees and operating costs.
 _Avoid_: Revenue per loaded mile, when referring to this measure.
 
 **Business cost per mile driven (CPM)**:
-Business costs for the period, including maintenance reserves and any carrier fee on **gross freight revenue**, divided by **total business miles**. **Owner draw** and **refundable escrow** contributions are separate cash outflows.
+Business costs for the period, including maintenance reserves and any percentage fee on **gross freight revenue**, divided by **total business miles**. **Owner draw** and **refundable escrow** contributions are separate cash outflows.
 
 **Owner draw**:
 Money an owner withdraws from the business for personal use, tracked separately from business operating expenses.

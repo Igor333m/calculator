@@ -1,11 +1,15 @@
-function mountLoadOffer(section, hasCarrierFee) {
+function mountLoadOffer(section, isLeasedOn) {
+  const feeLabel = isLeasedOn ? 'Carrier fee on this offer' : 'Revenue fee on this offer';
+  const offerHelp = isLeasedOn
+    ? 'Enter the offer before the carrier takes its share.'
+    : 'Enter the full offer before percentage fees.';
   section.innerHTML = `
     <h2 class="section-head" id="load-offer-title">Check a load offer</h2>
     <div class="field-list field-list-grid-3 miles-revenue-grid">
       <div class="field">
         <label for="load-gross-offer">Gross all-in offer ($)</label>
-        <div class="input-wrap"><span class="prefix">$</span><input type="number" id="load-gross-offer" min="0" step="0.01" required${hasCarrierFee ? ' aria-describedby="load-gross-offer-help"' : ''}></div>
-        ${hasCarrierFee ? '<p class="input-help" id="load-gross-offer-help">Enter the offer before the carrier takes its share.</p>' : ''}
+        <div class="input-wrap"><span class="prefix">$</span><input type="number" id="load-gross-offer" min="0" step="0.01" required aria-describedby="load-gross-offer-help"></div>
+        <p class="input-help" id="load-gross-offer-help">${offerHelp}</p>
       </div>
       <div class="field">
         <label for="load-loaded-miles">Loaded miles for this load</label>
@@ -18,16 +22,15 @@ function mountLoadOffer(section, hasCarrierFee) {
     </div>
     <div class="field-list">
       <p class="input-help" id="load-offer-status" role="status"></p>
-      <div class="results-bar owner-results-bar">
+      <div class="results-bar results-bar-three-cards">
         <div class="result-card">
           <div class="r-label">Allocated trip cost</div>
           <div class="r-value" id="load-trip-cost">—</div>
           <div class="r-sub">Your budgeted costs for loaded and deadhead miles</div>
-          ${hasCarrierFee ? `
-            <div class="result-divider">
-              <div class="r-sub">Carrier fee on this offer</div>
-              <div class="r-value r-value-sm" id="load-carrier-fee">—</div>
-            </div>` : ''}
+          <div class="result-divider">
+            <div class="r-sub">${feeLabel}</div>
+            <div class="r-value r-value-sm" id="load-carrier-fee">—</div>
+          </div>
         </div>
         <div class="result-card">
           <div class="r-label">Minimum gross offer</div>
@@ -67,7 +70,7 @@ function mountLoadOffer(section, hasCarrierFee) {
     status.hidden = !message;
 
     setAmount('load-trip-cost', result.tripCost);
-    if (hasCarrierFee) setAmount('load-carrier-fee', result.carrierFee);
+    setAmount('load-carrier-fee', result.carrierFee);
     setAmount('load-minimum-offer', roundUpTarget(result.minimumGrossOffer, 2));
     setAmount('load-estimated-profit', result.estimatedProfit, 2, true);
     setAmount('load-profit-margin', result.profitMargin, 1, true, formatPercent);
