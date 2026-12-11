@@ -96,6 +96,20 @@ test('the owner rate guide shows business break-even separately from the loaded-
   }
 });
 
+test('the owner rate guide rounds up only when another thousandth is needed to break even', () => {
+  for (const [monthlyCosts, fee, expected] of [
+    [6700, 33, '$1.000'],
+    [6700.01, 33, '$1.001'],
+    [700, 93, '$1.000']
+  ]) {
+    const { elements } = renderOwnerResults({
+      ...base, miles: 9000, dead_miles: 1000, revenue: 10000, mpg: 10,
+      other_fixed: monthlyCosts, carrier_pct: fee
+    });
+    assert.equal(elements.get('r-break-even').textContent, expected);
+  }
+});
+
 test('after-draw cash metrics use gross revenue and all business miles', () => {
   const inputs = {
     ...base, miles: 9000, dead_miles: 1000, revenue: 25000, mpg: 10, fuel_price: 4,
