@@ -78,6 +78,38 @@ function renderOwnerResults(inputs) {
   return { result, elements };
 }
 
+test('the owner rate guide shows business break-even separately from the loaded-mile minimum', () => {
+  const ownerPage = readCalculatorPage('owner-operator.html');
+  const rateGuide = ownerPage.match(/<details class="rate-details">([\s\S]*?)<\/details>/)?.[1];
+  assert.ok(rateGuide?.includes('id="r-break-even"'), 'business break-even is shown in the rate guide');
+
+  for (const [changes, breakEven, loadedMinimum] of [
+    [{}, '$1.667', '$4.445'],
+    [{ revenue: 0, escrow: 150, owner_draw: 400 }, '$1.667', '$5.556'],
+    [{ miles: 0 }, '$3.667', '—'],
+    [{ miles: 0, dead_miles: 0 }, '—', '—'],
+    [{ mpg: 0 }, '—', '—']
+  ]) {
+    const { elements } = renderOwnerResults({ ...scenario, ...changes });
+    assert.equal(elements.get('r-break-even')?.textContent, breakEven);
+    assert.equal(elements.get('r-owner-target-rate').textContent, loadedMinimum);
+  }
+});
+
+test('the owner rate guide rounds up only when another thousandth is needed to break even', () => {
+  for (const [monthlyCosts, fee, expected] of [
+    [6700, 33, '$1.000'],
+    [6700.01, 33, '$1.001'],
+    [700, 93, '$1.000']
+  ]) {
+    const { elements } = renderOwnerResults({
+      ...base, miles: 9000, dead_miles: 1000, revenue: 10000, mpg: 10,
+      other_fixed: monthlyCosts, carrier_pct: fee
+    });
+    assert.equal(elements.get('r-break-even').textContent, expected);
+  }
+});
+
 test('after-draw cash metrics use gross revenue and all business miles', () => {
   const inputs = {
     ...base, miles: 9000, dead_miles: 1000, revenue: 25000, mpg: 10, fuel_price: 4,

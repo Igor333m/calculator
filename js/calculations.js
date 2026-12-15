@@ -95,6 +95,7 @@ function calculate(inputs) {
   const breakEvenRevenue = baseCost / (1 - carrierRate);
   const ownerTargetRevenue = (baseCost + escrowContribution + inputs.owner_draw) / (1 - carrierRate);
   const perMile = (amount) => totalMiles > 0 ? amount / totalMiles : null;
+  const breakEvenRate = totalMiles > 0 ? grossNeededToCoverCosts(baseCost / totalMiles, carrierRate, 3) : null;
   const fuelCostPerMile = perMile(fuel);
   // Attribute the deadhead share of costs already in the business budget.
   const deadMileCost = totalMiles > 0
@@ -108,7 +109,7 @@ function calculate(inputs) {
     cashAfterDrawPct: afterDraw.percent,
     cashAfterDrawPerMile: afterDraw.perMile,
     revenuePerMile: perMile(grossRevenue), costPerMile: perMile(total),
-    cashPerMile: perMile(cashBeforeDraw), breakEvenRate: perMile(breakEvenRevenue),
+    cashPerMile: perMile(cashBeforeDraw), breakEvenRate,
     // Loaded-mile revenue must fund the full budget, including deadhead costs.
     ownerTargetRate: miles > 0 ? ownerTargetRevenue / miles : null, fuelCostPerMile,
     deadMileCost, deadPct: totalMiles > 0 ? deadMiles / totalMiles * 100 : null,
@@ -170,12 +171,13 @@ function calculateCompanyDriver(inputs) {
   });
 }
 
-function grossNeededForLoad(tripCost, feeRate) {
-  const gross = tripCost / (1 - feeRate);
-  const nearestCent = Math.round(gross * 100) / 100;
-  // Check the nearest cent against costs because a small net rate amplifies roundoff.
-  if (Number.isFinite(nearestCent) && cashAfterCosts(nearestCent, nearestCent * feeRate, tripCost) === 0) {
-    return nearestCent;
+function grossNeededToCoverCosts(cost, feeRate, digits) {
+  const gross = cost / (1 - feeRate);
+  const scale = 10 ** digits;
+  const nearest = Math.round(gross * scale) / scale;
+  // Check the nearest displayed amount against costs because a small net rate amplifies roundoff.
+  if (Number.isFinite(nearest) && cashAfterCosts(nearest, nearest * feeRate, cost) === 0) {
+    return nearest;
   }
   return gross;
 }
@@ -201,7 +203,7 @@ function calculateLoadOffer(offer, budget) {
   const profit = cashRatios(estimatedProfit, offer.grossOffer, tripMiles);
   return finishCalculation({
     tripMiles, tripCost, carrierFee, estimatedProfit,
-    minimumGrossOffer: grossNeededForLoad(tripCost, budget.feeRate),
+    minimumGrossOffer: grossNeededToCoverCosts(tripCost, budget.feeRate, 2),
     profitMargin: profit.percent,
     profitPerMile: profit.perMile
   });

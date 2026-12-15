@@ -6,7 +6,8 @@ function renderResults(result) {
   for (const [id, key] of Object.entries(values)) {
     setAmount(id, result?.[key], 3, key === 'cashPerMile');
   }
-  // A displayed minimum must still cover the draw when used as entered.
+  // Round required rates up so the displayed rate can fund the corresponding costs.
+  setAmount('r-break-even', roundUpTarget(result?.breakEvenRate, 3), 3);
   setAmount('r-owner-target-rate', roundUpTarget(result?.ownerTargetRate, 3), 3);
   const amounts = {
     'r-monthly-revenue': 'grossRevenue', 'r-weekly-revenue': 'weeklyRevenue',
